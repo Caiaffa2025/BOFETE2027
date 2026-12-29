@@ -143,6 +143,18 @@ export default function App() {
     };
   }, [adminToken]);
 
+  useEffect(() => {
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') {
+        void fetchState();
+      }
+    };
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [fetchState]);
+
   const safeTally: Tally = tally ?? {
     electionId: 'bofete-2027',
     round: config?.round ?? 1,
@@ -153,6 +165,11 @@ export default function App() {
   const ranking = useMemo(
     () => computeRanking(candidates, safeTally.counts, safeTally.totalVotes),
     [candidates, safeTally.counts, safeTally.totalVotes],
+  );
+
+  const rankingById = useMemo(
+    () => new Map(ranking.map((item) => [item.id, item])),
+    [ranking],
   );
 
   const isClosed = config?.status === 'closed';
@@ -180,6 +197,7 @@ export default function App() {
       });
       const data = (await res.json()) as {
         ok?: boolean;
+        tally?: Tally | null;
         myVote?: MyVoteSummary;
         error?: string;
       };
@@ -190,6 +208,9 @@ export default function App() {
       }
       playVoteConfirm();
       setMyVote(data.myVote);
+      if (data.tally !== undefined) {
+        setTally(data.tally);
+      }
       setSelectedCandidate(null);
       setActiveTab('results');
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -303,10 +324,19 @@ export default function App() {
               </div>
 
               <div className="relative px-6 py-10 sm:px-10 sm:py-14 lg:py-16 max-w-2xl">
-                <p className="text-xs font-medium text-[#F2B705] flex items-center gap-2">
+                <p className="text-xs font-medium text-[#F2B705] flex flex-wrap items-center gap-2">
                   <span>{isClosed ? 'Votação encerrada' : 'Votação aberta'}</span>
                   <span aria-hidden="true">·</span>
                   <span>Rodada {config?.round ?? 1}</span>
+                  {!hideResultsForVisitor ? (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      <span className="font-mono-num">
+                        {safeTally.totalVotes}{' '}
+                        {safeTally.totalVotes === 1 ? 'voto' : 'votos'}
+                      </span>
+                    </>
+                  ) : null}
                 </p>
 
                 <h1 className="mt-3 font-display text-4xl sm:text-6xl font-extrabold leading-[0.98] text-[#F5F2E9] text-balance">
@@ -431,26 +461,41 @@ export default function App() {
                         Candidatos oficiais
                       </h2>
                     </div>
-                    <span className="font-mono-num text-xs text-[#A9B8AC]">5 concorrentes</span>
+                    <span className="font-mono-num text-xs text-[#F2B705]">
+                      {hideResultsForVisitor
+                        ? '5 concorrentes'
+                        : `${safeTally.totalVotes} ${safeTally.totalVotes === 1 ? 'voto' : 'votos'}`}
+                    </span>
                   </div>
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {candidates.map((candidate, index) => {
                       const isMyChoice = myVote?.candidateId === candidate.id;
                       const voteDisabled = Boolean(myVote) || isClosed;
+                      const stats = rankingById.get(candidate.id);
+                      const votesCount = stats?.votes ?? 0;
+                      const pct = stats?.percentage ?? 0;
+                      const isLeader = Boolean(stats?.isLeader && safeTally.totalVotes > 0);
                       return (
                         <article
                           key={candidate.id}
-                          className={`rounded-2xl border p-5 flex flex-col justify-between gap-5 transition-colors ${
+                          className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-colors ${
                             isMyChoice
                               ? 'border-[#F2B705]/60 bg-[#122419]'
-                              : 'border-[#1E3527] bg-[#0B1710] hover:border-[#2F4F3C]'
+                              : isLeader
+                                ? 'border-[#F2B705]/40 bg-[#0F1F16]'
+                                : 'border-[#1E3527] bg-[#0B1710] hover:border-[#2F4F3C]'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-3">
                             <div>
                               <span className="font-mono-num text-xs text-[#F2B705]">
                                 0{index + 1}.
+                                {!hideResultsForVisitor && isLeader
+                                  ? stats?.isTied
+                                    ? ' · Empate'
+                                    : ' · Líder'
+                                  : ''}
                               </span>
                               <h3 className="mt-1 font-display text-4xl font-bold text-[#F5F2E9] leading-none">
                                 {candidate.name}
@@ -459,10 +504,33 @@ export default function App() {
                             </div>
                             <Flame
                               className={`h-5 w-5 shrink-0 ${
-                                isMyChoice ? 'text-[#F2B705]' : 'text-[#2D4D39]'
+                                isMyChoice || isLeader ? 'text-[#F2B705]' : 'text-[#2D4D39]'
                               }`}
                             />
                           </div>
+
+                          {!hideResultsForVisitor ? (
+                            <div className="space-y-1.5">
+                              <div className="flex items-center justify-between text-xs font-mono-num">
+                                <span className="text-[#C7D2C9]">
+                                  {votesCount} {votesCount === 1 ? 'voto' : 'votos'}
+                                </span>
+                                <span className="text-[#F2B705] font-semibold">
+                                  {pct.toFixed(1)}%
+                                </span>
+                              </div>
+                              <div className="h-1.5 w-full rounded-full bg-[#13241A] overflow-hidden">
+                                <div
+                                  className={`h-full origin-left rounded-full transition-transform duration-500 ease-out ${
+                                    isLeader ? 'bg-[#F2B705]' : 'bg-[#2E7D4A]'
+                                  }`}
+                                  style={{
+                                    transform: `scaleX(${Math.max(0, Math.min(1, pct / 100))})`,
+                                  }}
+                                />
+                              </div>
+                            </div>
+                          ) : null}
 
                           <button
                             type="button"
