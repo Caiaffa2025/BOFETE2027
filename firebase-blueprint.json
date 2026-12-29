@@ -157,7 +157,7 @@
     },
     "Participant": {
       "title": "Participant",
-      "description": "Dados pessoais privados do eleitor (PII isolado, escrita apenas no voto e leitura somente pelo proprietário autenticado).",
+      "description": "Registro privado de quem já votou (voto secreto: sem candidato vinculado ao nome ou telefone).",
       "type": "object",
       "properties": {
         "round": {
@@ -190,21 +190,21 @@
           "maxLength": 64,
           "pattern": "^[a-f0-9]+$"
         },
+        "phoneHash": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$"
+        },
         "whatsapp": {
           "type": "string",
-          "maxLength": 24
+          "minLength": 10,
+          "maxLength": 11,
+          "pattern": "^[0-9]+$"
         },
         "email": {
           "type": "string",
           "maxLength": 160
-        },
-        "candidateId": {
-          "type": "string",
-          "enum": ["sidao", "gabriel", "thiago", "cesar", "matheus"]
-        },
-        "candidateName": {
-          "type": "string",
-          "maxLength": 60
         },
         "votedAt": {
           "type": "string",
@@ -218,10 +218,9 @@
         "fullName",
         "normalizedName",
         "nameHash",
+        "phoneHash",
         "whatsapp",
         "email",
-        "candidateId",
-        "candidateName",
         "votedAt"
       ]
     },

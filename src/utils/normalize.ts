@@ -34,8 +34,16 @@ export async function hashNormalizedName(normalized: string): Promise<string> {
     .slice(0, 32);
 }
 
+export function sanitizeWhatsApp(raw: string): string {
+  let digits = raw.replace(/\D/g, '');
+  if ((digits.length === 12 || digits.length === 13) && digits.startsWith('55')) {
+    digits = digits.slice(2);
+  }
+  return digits.slice(0, 11);
+}
+
 export function formatWhatsAppInput(raw: string): string {
-  const digits = raw.replace(/\D/g, '').slice(0, 11);
+  const digits = sanitizeWhatsApp(raw);
   if (digits.length === 0) return '';
   if (digits.length <= 2) return `(${digits}`;
   if (digits.length <= 6) return `(${digits.slice(0, 2)}) ${digits.slice(2)}`;
@@ -43,10 +51,6 @@ export function formatWhatsAppInput(raw: string): string {
     return `(${digits.slice(0, 2)}) ${digits.slice(2, 6)}-${digits.slice(6)}`;
   }
   return `(${digits.slice(0, 2)}) ${digits.slice(2, 7)}-${digits.slice(7)}`;
-}
-
-export function sanitizeWhatsApp(raw: string): string {
-  return raw.replace(/\D/g, '').slice(0, 15);
 }
 
 export function computeRanking(

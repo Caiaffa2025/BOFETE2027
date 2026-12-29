@@ -13,7 +13,7 @@ import {
   writeBatch,
 } from 'firebase/firestore';
 import { db, ELECTION_ID, handleFirestoreError, OperationType } from '../firebase';
-import type { AuditLog, Candidate, CandidateId, ElectionConfig, ParticipantRecord } from '../types';
+import type { AuditLog, Candidate, ElectionConfig, ParticipantRecord } from '../types';
 import {
   DEFAULT_CANDIDATES,
   EMPTY_COUNTS,
@@ -158,8 +158,6 @@ export async function ensureElectionInitialized(): Promise<void> {
 }
 
 export interface MyVoteSummary {
-  candidateId: CandidateId;
-  candidateName: string;
   round: number;
   votedAt?: { seconds: number; nanoseconds: number } | null;
 }
@@ -171,14 +169,10 @@ export async function checkDeviceVotedInRound(round: number): Promise<MyVoteSumm
     const snap = await getDoc(doc(db, 'votes', voteId));
     if (!snap.exists()) return null;
     const data = snap.data() as {
-      candidateId: CandidateId;
-      candidateName: string;
       round: number;
       createdAt?: { seconds: number; nanoseconds: number } | null;
     };
     return {
-      candidateId: data.candidateId,
-      candidateName: data.candidateName,
       round: data.round,
       votedAt: data.createdAt ?? null,
     };
@@ -213,6 +207,14 @@ export async function submitPublicVote(input: SubmitPublicVoteInput): Promise<Su
     };
   }
 
+  if (cleanPhone.length < 10 || cleanPhone.length > 11) {
+    return {
+      ok: false,
+      code: 'invalid',
+      message: 'Informe seu número de telefone/WhatsApp com DDD (10 ou 11 dígitos).',
+    };
+  }
+
   // Ensure initial election documents exist before committing vote batch
   try {
     await ensureElectionInitialized();
@@ -231,12 +233,12 @@ export async function submitPublicVote(input: SubmitPublicVoteInput): Promise<Su
     return {
       ok: false,
       code: 'already_voted',
-      message: `Este aparelho já registrou voto em ${existing.candidateName} nesta rodada.`,
+      message: 'Este aparelho já registrou um voto nesta rodada.',
     };
   }
 
   const nameHash = await hashNormalizedName(normalizedName);
-  const phoneHash = cleanPhone.length >= 10 ? await hashNormalizedPhone(cleanPhone) : null;
+  const phoneHash = await hashNormalizedPhone(cleanPhone);
   const voteId = `${round}_${voterId}`;
   const nameLockId = `${round}_${nameHash}`;
 
@@ -271,10 +273,9 @@ export async function submitPublicVote(input: SubmitPublicVoteInput): Promise<Su
       fullName: trimmedName,
       normalizedName,
       nameHash,
+      phoneHash,
       whatsapp: cleanPhone,
       email: '',
-      candidateId: candidate.id,
-      candidateName: candidate.name,
       votedAt: serverTimestamp(),
     });
 
@@ -285,14 +286,12 @@ export async function submitPublicVote(input: SubmitPublicVoteInput): Promise<Su
       createdAt: serverTimestamp(),
     });
 
-    if (phoneHash) {
-      batch.set(doc(db, 'phoneLocks', `${round}_${phoneHash}`), {
-        round,
-        phoneHash,
-        ownerUid: voterId,
-        createdAt: serverTimestamp(),
-      });
-    }
+    batch.set(doc(db, 'phoneLocks', `${round}_${phoneHash}`), {
+      round,
+      phoneHash,
+      ownerUid: voterId,
+      createdAt: serverTimestamp(),
+    });
 
     const tallyUpdate: Record<string, unknown> = {
       totalVotes: increment(1),
@@ -310,8 +309,6 @@ export async function submitPublicVote(input: SubmitPublicVoteInput): Promise<Su
     return {
       ok: true,
       vote: {
-        candidateId: candidate.id,
-        candidateName: candidate.name,
         round,
         votedAt: { seconds: Math.floor(Date.now() / 1000), nanoseconds: 0 },
       },
@@ -334,13 +331,13 @@ export async function submitPublicVote(input: SubmitPublicVoteInput): Promise<Su
         return {
           ok: false,
           code: 'already_voted',
-          message: `Este aparelho já registrou voto em ${recheck.candidateName} nesta rodada.`,
+          message: 'Este aparelho já registrou um voto nesta rodada.',
         };
       }
       return {
         ok: false,
         code: 'duplicate',
-        message: 'Já existe um voto registrado com este nome completo ou WhatsApp nesta rodada.',
+        message: 'Já existe um voto registrado com este nome completo ou número de telefone nesta rodada.',
       };
     }
 

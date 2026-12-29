@@ -1,7 +1,7 @@
 import { useEffect, type FormEvent } from 'react';
 import { Loader2, X } from 'lucide-react';
 import type { Candidate } from '../types';
-import { formatWhatsAppInput } from '../utils/normalize';
+import { formatWhatsAppInput, sanitizeWhatsApp } from '../utils/normalize';
 
 interface VoteModalProps {
   candidate: Candidate | null;
@@ -41,6 +41,8 @@ export function VoteModal({
 
   const trimmedLen = fullName.trim().length;
   const nameValid = trimmedLen >= 3;
+  const phoneDigits = sanitizeWhatsApp(whatsapp);
+  const phoneValid = phoneDigits.length >= 10 && phoneDigits.length <= 11;
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -113,18 +115,24 @@ export function VoteModal({
 
           <div>
             <label htmlFor="modal-whatsapp" className="block text-xs font-medium text-[#C7D2C9] mb-1.5">
-              WhatsApp (opcional)
+              Telefone / WhatsApp *
             </label>
             <input
               id="modal-whatsapp"
               type="tel"
               inputMode="tel"
+              required
               maxLength={16}
               value={whatsapp}
               onChange={(e) => onWhatsappChange(formatWhatsAppInput(e.target.value))}
-              placeholder="(11) 99999-9999"
+              placeholder="(14) 99999-9999"
               className="w-full min-h-[48px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-sm text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25 font-mono-num"
             />
+            {whatsapp.length > 0 && !phoneValid ? (
+              <p className="mt-1.5 text-xs text-amber-300">
+                Digite um telefone válido com DDD (10 ou 11 dígitos).
+              </p>
+            ) : null}
           </div>
 
           {errorMessage ? (
@@ -143,8 +151,8 @@ export function VoteModal({
           ) : null}
 
           <p className="text-xs text-[#8E9E92] leading-relaxed">
-            Após confirmar, seu voto não poderá ser alterado nesta rodada. Seu nome e WhatsApp não
-            aparecem para outros participantes.
+            Apenas 1 voto por pessoa (nome completo + telefone + aparelho). A votação é secreta:
+            ninguém (nem o administrador) vê em quem você votou.
           </p>
         </div>
 

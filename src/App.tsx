@@ -20,6 +20,7 @@ import {
   formatTimestampPtBR,
   formatWhatsAppInput,
   getWhatsAppShareUrl,
+  sanitizeWhatsApp,
 } from './utils/normalize';
 import {
   checkDeviceVotedInRound,
@@ -205,6 +206,12 @@ export default function App() {
     if (trimmedName.length < 3) {
       playSoftError();
       setVoteError('Informe seu nome completo (mínimo de 3 caracteres).');
+      return;
+    }
+    const cleanPhone = sanitizeWhatsApp(whatsapp);
+    if (cleanPhone.length < 10 || cleanPhone.length > 11) {
+      playSoftError();
+      setVoteError('Informe seu número de telefone/WhatsApp com DDD (10 ou 11 dígitos).');
       return;
     }
 
@@ -399,10 +406,9 @@ export default function App() {
                       <div className="flex items-start gap-3">
                         <CheckCircle2 className="h-5 w-5 text-[#F2B705] shrink-0 mt-0.5" />
                         <div>
-                          <p className="text-sm font-bold text-[#F5F2E9]">Voto confirmado</p>
+                          <p className="text-sm font-bold text-[#F5F2E9]">Voto registrado em sigilo</p>
                           <p className="mt-1 text-sm text-[#D6E0D8]">
-                            Você votou em{' '}
-                            <strong className="text-[#F2B705]">{myVote.candidateName}</strong>.
+                            Seu voto foi gravado no sistema com segurança. A escolha permanece oculta.
                           </p>
                           <p className="mt-2 text-xs text-[#9BB0A1] font-mono-num">
                             {formatTimestampPtBR(myVote.votedAt)}
@@ -443,23 +449,24 @@ export default function App() {
                           htmlFor="voter-whatsapp"
                           className="block text-xs font-medium text-[#C7D2C9] mb-1.5"
                         >
-                          WhatsApp (opcional)
+                          Telefone / WhatsApp *
                         </label>
                         <input
                           id="voter-whatsapp"
                           type="tel"
                           inputMode="tel"
+                          required
                           maxLength={16}
                           value={whatsapp}
                           onChange={(e) => setWhatsapp(formatWhatsAppInput(e.target.value))}
-                          placeholder="(11) 99999-9999"
+                          placeholder="(14) 99999-9999"
                           className="w-full min-h-[48px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-sm text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25 font-mono-num"
                         />
                       </div>
 
                       <p className="text-xs text-[#8E9E92] leading-relaxed">
-                        Apenas um voto por nome normalizado, WhatsApp (quando informado) e
-                        aparelho. Seus dados não ficam públicos.
+                        Apenas 1 voto por pessoa (validado por nome completo, telefone e aparelho).
+                        A votação é secreta: ninguém vê em quem você votou.
                       </p>
                     </div>
                   )}
@@ -483,7 +490,6 @@ export default function App() {
 
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     {candidates.map((candidate, index) => {
-                      const isMyChoice = myVote?.candidateId === candidate.id;
                       const voteDisabled = Boolean(myVote) || isClosed;
                       const stats = rankingById.get(candidate.id);
                       const votesCount = stats?.votes ?? 0;
@@ -493,11 +499,9 @@ export default function App() {
                         <article
                           key={candidate.id}
                           className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-colors ${
-                            isMyChoice
-                              ? 'border-[#F2B705]/60 bg-[#122419]'
-                              : isLeader
-                                ? 'border-[#F2B705]/40 bg-[#0F1F16]'
-                                : 'border-[#1E3527] bg-[#0B1710] hover:border-[#2F4F3C]'
+                            isLeader && !hideResultsForVisitor
+                              ? 'border-[#F2B705]/40 bg-[#0F1F16]'
+                              : 'border-[#1E3527] bg-[#0B1710] hover:border-[#2F4F3C]'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-3">
@@ -517,7 +521,7 @@ export default function App() {
                             </div>
                             <Flame
                               className={`h-5 w-5 shrink-0 ${
-                                isMyChoice || isLeader ? 'text-[#F2B705]' : 'text-[#2D4D39]'
+                                isLeader && !hideResultsForVisitor ? 'text-[#F2B705]' : 'text-[#2D4D39]'
                               }`}
                             />
                           </div>
@@ -554,17 +558,17 @@ export default function App() {
                               setSelectedCandidate(candidate);
                             }}
                             className={`w-full min-h-[50px] rounded-xl text-sm font-bold tracking-wide transition-all flex items-center justify-center gap-2 ${
-                              isMyChoice
-                                ? 'bg-[#173523] text-[#F2B705] border border-[#F2B705]/40'
+                              myVote
+                                ? 'bg-[#122018] text-[#8FA294] border border-[#1E3527] cursor-not-allowed'
                                 : voteDisabled
                                   ? 'bg-[#122018] text-[#66786B] cursor-not-allowed'
                                   : 'bg-[#F2B705] text-[#06110A] hover:bg-[#FFD147] active:scale-[0.98]'
                             }`}
                           >
-                            {isMyChoice ? (
+                            {myVote ? (
                               <>
-                                <CheckCircle2 className="h-4 w-4" />
-                                SEU VOTO
+                                <CheckCircle2 className="h-4 w-4 text-[#2E7D4A]" />
+                                VOTO REGISTRADO
                               </>
                             ) : (
                               'VOTAR'

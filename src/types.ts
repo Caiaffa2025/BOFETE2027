@@ -46,10 +46,11 @@ export interface ParticipantRecord {
   fullName: string;
   normalizedName: string;
   nameHash: string;
+  phoneHash?: string;
   whatsapp: string;
   email: string;
-  candidateId: CandidateId;
-  candidateName: string;
+  candidateId?: CandidateId;
+  candidateName?: string;
   votedAt?: { seconds: number; nanoseconds: number } | null;
 }
 

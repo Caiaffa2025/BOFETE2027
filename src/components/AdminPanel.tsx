@@ -248,7 +248,6 @@ export function AdminPanel({
     return participants.filter(
       (p) =>
         p.fullName.toLowerCase().includes(q) ||
-        p.candidateName.toLowerCase().includes(q) ||
         (p.whatsapp || '').includes(q.replace(/\D/g, '') || '__none__'),
     );
   }, [participants, searchTerm]);
@@ -265,13 +264,20 @@ export function AdminPanel({
 
   const handleDownloadBackup = () => {
     if (!config) return;
+    const sanitizedParticipants = participants.map((p) => ({
+      id: p.id,
+      round: p.round,
+      fullName: p.fullName,
+      whatsapp: p.whatsapp,
+      votedAt: p.votedAt ?? null,
+    }));
     const payload = {
       exportedAt: new Date().toISOString(),
       config,
       ranking,
       totalVotes,
       allRoundsVotes,
-      participants,
+      participants: sanitizedParticipants,
       auditLogs,
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
@@ -595,7 +601,7 @@ export function AdminPanel({
                   type="text"
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  placeholder="Buscar nome ou candidato..."
+                  placeholder="Buscar nome ou telefone..."
                   className="min-h-[40px] w-full sm:w-56 rounded-xl border border-[#243B2E] bg-[#060D09] pl-9 pr-3 text-xs text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none"
                 />
               </div>
@@ -652,34 +658,42 @@ export function AdminPanel({
                 {loadingData ? 'Carregando participantes...' : 'Nenhum voto encontrado neste filtro.'}
               </p>
             ) : (
-              <div className="mt-4 overflow-x-auto">
-                <table className="w-full text-left border-collapse min-w-[540px]">
-                  <thead>
-                    <tr className="border-b border-[#1E3527] text-xs font-medium text-[#8FA294]">
-                      <th className="py-3 pr-4">Participante</th>
-                      <th className="py-3 pr-4">WhatsApp</th>
-                      <th className="py-3 pr-4">Voto</th>
-                      <th className="py-3 pr-4">Rodada</th>
-                      <th className="py-3">Data / Hora</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-[#15261C] text-sm">
-                    {filteredParticipants.map((p) => (
-                      <tr key={p.id} className="hover:bg-[#0F1F15] transition-colors">
-                        <td className="py-3 pr-4 font-medium text-[#F5F2E9]">{p.fullName}</td>
-                        <td className="py-3 pr-4 font-mono-num text-xs text-[#C7D2C9]">
-                          {p.whatsapp ? formatWhatsAppInput(p.whatsapp) : '—'}
-                        </td>
-                        <td className="py-3 pr-4 font-semibold text-[#F2B705]">{p.candidateName}</td>
-                        <td className="py-3 pr-4 font-mono-num text-xs text-[#A9B8AC]">#{p.round}</td>
-                        <td className="py-3 font-mono-num text-xs text-[#A9B8AC]">
-                          {formatTimestampPtBR(p.votedAt)}
-                        </td>
+              <>
+                <p className="mt-3 text-xs text-[#8E9E92]">
+                  Votação secreta: esta lista confirma apenas quem já votou, sem revelar em quem
+                  cada pessoa votou.
+                </p>
+                <div className="mt-3 overflow-x-auto">
+                  <table className="w-full text-left border-collapse min-w-[520px]">
+                    <thead>
+                      <tr className="border-b border-[#1E3527] text-xs font-medium text-[#8FA294]">
+                        <th className="py-3 pr-4">Participante</th>
+                        <th className="py-3 pr-4">Telefone / WhatsApp</th>
+                        <th className="py-3 pr-4">Situação</th>
+                        <th className="py-3 pr-4">Rodada</th>
+                        <th className="py-3">Data / Hora</th>
                       </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+                    </thead>
+                    <tbody className="divide-y divide-[#15261C] text-sm">
+                      {filteredParticipants.map((p) => (
+                        <tr key={p.id} className="hover:bg-[#0F1F15] transition-colors">
+                          <td className="py-3 pr-4 font-medium text-[#F5F2E9]">{p.fullName}</td>
+                          <td className="py-3 pr-4 font-mono-num text-xs text-[#C7D2C9]">
+                            {p.whatsapp ? formatWhatsAppInput(p.whatsapp) : '—'}
+                          </td>
+                          <td className="py-3 pr-4 text-xs font-semibold text-[#6EE7A0]">
+                            Voto oculto registrado
+                          </td>
+                          <td className="py-3 pr-4 font-mono-num text-xs text-[#A9B8AC]">#{p.round}</td>
+                          <td className="py-3 font-mono-num text-xs text-[#A9B8AC]">
+                            {formatTimestampPtBR(p.votedAt)}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </>
             )}
             <div className="mt-4 flex justify-end">
               <button

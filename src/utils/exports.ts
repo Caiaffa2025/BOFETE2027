@@ -68,11 +68,11 @@ export function exportResultsToPdf(
 
     autoTable(doc, {
       startY: afterRankingY + 16,
-      head: [['Nome Completo', 'WhatsApp', 'Candidato', 'Data / Hora']],
+      head: [['Nome Completo', 'Telefone / WhatsApp', 'Situação', 'Data / Hora']],
       body: participants.map((p) => [
         p.fullName,
         p.whatsapp ? formatWhatsAppInput(p.whatsapp) : '—',
-        p.candidateName,
+        'Voto oculto registrado',
         formatTimestampPtBR(p.votedAt),
       ]),
       headStyles: { fillColor: [20, 45, 32], textColor: [255, 255, 255] },
@@ -113,15 +113,15 @@ export async function exportResultsToExcel(
     [
       { value: 'Rodada', fontWeight: 'bold' },
       { value: 'Nome Completo', fontWeight: 'bold' },
-      { value: 'WhatsApp', fontWeight: 'bold' },
-      { value: 'Candidato', fontWeight: 'bold' },
+      { value: 'Telefone / WhatsApp', fontWeight: 'bold' },
+      { value: 'Situação', fontWeight: 'bold' },
       { value: 'Data e Hora', fontWeight: 'bold' },
     ],
     ...participants.map((p): Row => [
       { value: p.round, type: Number },
       { value: p.fullName, type: String },
       { value: p.whatsapp ? formatWhatsAppInput(p.whatsapp) : '', type: String },
-      { value: p.candidateName, type: String },
+      { value: 'Voto oculto registrado', type: String },
       { value: formatTimestampPtBR(p.votedAt), type: String },
     ]),
   ];
@@ -135,7 +135,7 @@ export async function exportResultsToExcel(
     {
       sheet: 'Participantes',
       data: participantsSheet,
-      columns: [{ width: 10 }, { width: 28 }, { width: 18 }, { width: 16 }, { width: 20 }],
+      columns: [{ width: 10 }, { width: 28 }, { width: 20 }, { width: 24 }, { width: 20 }],
     },
   ]).toFile(`bofete-2027-rodada-${config.round}.xlsx`);
 }

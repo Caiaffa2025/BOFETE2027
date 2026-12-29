@@ -191,11 +191,11 @@ service cloud.firestore {
     function isValidParticipant(data) {
       return data.keys().hasAll([
           'round', 'electionId', 'ownerUid', 'fullName', 'normalizedName',
-          'nameHash', 'whatsapp', 'email', 'candidateId', 'candidateName', 'votedAt'
+          'nameHash', 'phoneHash', 'whatsapp', 'email', 'votedAt'
         ])
         && data.keys().hasOnly([
           'round', 'electionId', 'ownerUid', 'fullName', 'normalizedName',
-          'nameHash', 'whatsapp', 'email', 'candidateId', 'candidateName', 'votedAt'
+          'nameHash', 'phoneHash', 'whatsapp', 'email', 'votedAt'
         ])
         && data.round is int && data.round >= 1 && data.round <= 10000
         && data.electionId is string && data.electionId == 'bofete-2027'
@@ -203,11 +203,10 @@ service cloud.firestore {
         && data.fullName is string && data.fullName.size() >= 3 && data.fullName.size() <= 100
         && data.normalizedName is string && data.normalizedName.size() >= 3 && data.normalizedName.size() <= 100
         && isValidHash(data.nameHash)
-        && data.whatsapp is string && data.whatsapp.size() <= 24
+        && isValidHash(data.phoneHash)
+        && data.whatsapp is string && data.whatsapp.size() >= 10 && data.whatsapp.size() <= 11 && data.whatsapp.matches('^[0-9]+$')
         && data.email is string && data.email.size() <= 160
         && data.email == ''
-        && isValidCandidateId(data.candidateId)
-        && data.candidateName is string && data.candidateName.size() >= 2 && data.candidateName.size() <= 60
         && data.votedAt == request.time;
     }
 
@@ -420,7 +419,7 @@ service cloud.firestore {
         && isElectionOpen()
         && incoming().round == electionData().round
         && existsAfter(/databases/$(database)/documents/votes/$(participantId))
-        && getAfter(/databases/$(database)/documents/votes/$(participantId)).data.candidateId == incoming().candidateId
+        && existsAfter(/databases/$(database)/documents/phoneLocks/$(string(incoming().round) + '_' + incoming().phoneHash))
         && getAfter(/databases/$(database)/documents/votes/$(participantId)).data.nameHash == incoming().nameHash;
       allow update, delete: if false;
     }
