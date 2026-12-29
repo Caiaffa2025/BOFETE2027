@@ -290,7 +290,7 @@ export default function App() {
   };
 
   return (
-    <div className="min-h-screen w-full overflow-x-hidden bg-[#060B08] text-[#F5F2E9] pb-24 md:pb-12">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#060B08] text-[#F5F2E9] pb-[calc(5.25rem+env(safe-area-inset-bottom))] md:pb-12">
       <FireworksCanvas active={activeTab === 'vote'} salvoTrigger={fireworkSalvo} />
       {/* Top Bar */}
       <header className="w-full border-b border-[#192C21] bg-[#060B08]">
@@ -307,7 +307,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => switchTab('vote')}
-              className={`whitespace-nowrap shrink-0 transition-colors ${
+              className={`whitespace-nowrap shrink-0 ${
                 activeTab === 'vote'
                   ? 'text-[#F2B705]'
                   : 'text-[#C7D2C9] hover:text-[#F5F2E9]'
@@ -318,7 +318,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => switchTab('results')}
-              className={`whitespace-nowrap shrink-0 transition-colors ${
+              className={`whitespace-nowrap shrink-0 ${
                 activeTab === 'results'
                   ? 'text-[#F2B705]'
                   : 'text-[#C7D2C9] hover:text-[#F5F2E9]'
@@ -329,7 +329,7 @@ export default function App() {
             <button
               type="button"
               onClick={() => switchTab('admin')}
-              className={`whitespace-nowrap shrink-0 transition-colors ${
+              className={`whitespace-nowrap shrink-0 ${
                 activeTab === 'admin'
                   ? 'text-[#F2B705]'
                   : 'text-[#C7D2C9] hover:text-[#F5F2E9]'
@@ -346,9 +346,9 @@ export default function App() {
                 playEmberTap();
                 setShareOpen(true);
               }}
-              className="min-h-[38px] rounded-xl bg-[#F2B705] px-4 py-1.5 text-xs font-bold text-[#06110A] hover:bg-[#FFD147] transition-colors flex items-center gap-1.5 whitespace-nowrap shrink-0"
+              className="min-h-[40px] rounded-xl bg-[#F2B705] px-3.5 sm:px-4 py-1.5 text-xs font-bold text-[#06110A] hover:bg-[#FFD147] flex items-center gap-1.5 whitespace-nowrap shrink-0"
             >
-              <MessageCircle className="h-3.5 w-3.5" />
+              <MessageCircle className="h-3.5 w-3.5 shrink-0" />
               Compartilhar
             </button>
           </div>
@@ -466,7 +466,7 @@ export default function App() {
                       <button
                         type="button"
                         onClick={() => setActiveTab('results')}
-                        className="mt-4 w-full min-h-[44px] rounded-xl bg-[#F2B705] px-4 py-2.5 text-xs font-bold text-[#06110A] hover:bg-[#FFD147] transition-colors"
+                        className="mt-4 w-full min-h-[44px] rounded-xl bg-[#F2B705] px-4 py-2.5 text-xs font-bold text-[#06110A] hover:bg-[#FFD147]"
                       >
                         Acompanhar apuração ao vivo
                       </button>
@@ -709,7 +709,7 @@ export default function App() {
                 <button
                   type="button"
                   onClick={() => setActiveTab('vote')}
-                  className="min-h-[48px] rounded-xl bg-[#F2B705] px-7 py-3 text-sm font-bold text-[#06110A] hover:bg-[#FFD147] transition-colors"
+                  className="min-h-[48px] rounded-xl bg-[#F2B705] px-7 py-3 text-sm font-bold text-[#06110A] hover:bg-[#FFD147]"
                 >
                   Voltar para votar
                 </button>
@@ -718,7 +718,7 @@ export default function App() {
                 href={getWhatsAppShareUrl()}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="min-h-[48px] rounded-xl bg-[#1D8C48] px-7 py-3 text-sm font-bold text-white hover:bg-[#23A656] transition-colors flex items-center justify-center gap-2"
+                className="min-h-[48px] rounded-xl bg-[#1D8C48] px-7 py-3 text-sm font-bold text-white hover:bg-[#23A656] flex items-center justify-center gap-2"
               >
                 <MessageCircle className="h-4 w-4" />
                 COMPARTILHAR NO WHATSAPP

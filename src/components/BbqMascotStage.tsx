@@ -38,11 +38,11 @@ export function BbqMascotStage({
         <p className="text-xs font-semibold uppercase tracking-wider text-[#F2B705]">
           Churrasco liberado na praça
         </p>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 w-full sm:w-auto">
           <button
             type="button"
             onClick={onToggleSound}
-            className="min-h-[38px] rounded-xl border border-[#2C4B38] bg-[#0B1A12] px-3 py-1.5 text-xs font-semibold text-[#DCE4DD] hover:border-[#F2B705]/45 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="min-h-[40px] flex-1 sm:flex-none justify-center rounded-xl border border-[#2C4B38] bg-[#0B1A12] px-3 py-1.5 text-xs font-semibold text-[#DCE4DD] hover:border-[#F2B705]/45 flex items-center gap-1.5 whitespace-nowrap"
             aria-label={soundOn ? 'Desativar som dos fogos' : 'Ativar som dos fogos'}
           >
             {soundOn ? (
@@ -55,7 +55,7 @@ export function BbqMascotStage({
           <button
             type="button"
             onClick={onLaunchFireworks}
-            className="min-h-[38px] rounded-xl border border-[#F2B705]/45 bg-[#102418] px-3.5 py-1.5 text-xs font-bold text-[#F2B705] hover:bg-[#173524] flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            className="min-h-[40px] flex-1 sm:flex-none justify-center rounded-xl border border-[#F2B705]/45 bg-[#102418] px-3.5 py-1.5 text-xs font-bold text-[#F2B705] hover:bg-[#173524] flex items-center gap-1.5 whitespace-nowrap"
           >
             <Sparkles className="h-3.5 w-3.5 shrink-0" />
             Soltar fogos
@@ -72,13 +72,13 @@ export function BbqMascotStage({
         />
 
         {/* Walking duo: Mascot 1 (quero Picanha do LuLA2027) + Mascot 2 (Tiago Churrasqueiro Oficial) */}
-        <div className="bbq-walker h-full items-end pb-7 gap-2 min-[400px]:gap-3 sm:gap-5">
+        <div className="bbq-walker h-full items-end pb-7 gap-1.5 min-[400px]:gap-3 sm:gap-5 max-w-[96%]">
           {/* Mascot 1: Churrasqueiro com placa quero Picanha do LuLA2027 */}
           <div className="bbq-body-bob flex flex-col items-start shrink-0">
             {/* Readable Placard (never mirrored!) */}
             <div className="bbq-sign-hold mb-0.5 flex flex-col items-start select-none w-full">
-              <div className="rounded-xl border-2 border-[#F2B705] bg-[#FFF8E7] px-2 py-1 sm:px-3.5 sm:py-2 shadow-[0_8px_20px_rgba(0,0,0,0.45)] text-center">
-                <span className="block font-display text-[11px] min-[400px]:text-[13px] sm:text-xl font-extrabold leading-tight tracking-wide text-[#9B1C1C] whitespace-nowrap">
+              <div className="rounded-xl border-2 border-[#F2B705] bg-[#FFF8E7] px-1.5 py-1 min-[400px]:px-2 sm:px-3.5 sm:py-2 shadow-[0_8px_20px_rgba(0,0,0,0.45)] text-center">
+                <span className="block font-display text-[10px] min-[400px]:text-[13px] sm:text-xl font-extrabold leading-tight tracking-wide text-[#9B1C1C] whitespace-nowrap">
                   quero Picanha do LuLA2027
                 </span>
               </div>
@@ -88,7 +88,7 @@ export function BbqMascotStage({
             {/* Character + BBQ barrel grill SVG */}
             <svg
               viewBox="0 0 210 120"
-              className="w-[156px] min-[400px]:w-[178px] sm:w-[235px] h-auto overflow-visible"
+              className="w-[138px] min-[400px]:w-[172px] sm:w-[235px] h-auto overflow-visible"
               role="img"
               aria-label="Boneco churrasqueiro andando e assando picanha na grelha com placa quero Picanha do LuLA2027"
             >
@@ -222,11 +222,11 @@ export function BbqMascotStage({
               className="bbq-sign-hold mb-0.5 flex flex-col items-center select-none"
               style={{ animationDelay: '-0.6s' }}
             >
-              <div className="rounded-xl border-2 border-[#22C55E] bg-[#FFF8E7] px-2.5 py-1 sm:px-3.5 sm:py-1.5 shadow-[0_8px_20px_rgba(0,0,0,0.45)] text-center">
-                <span className="block font-display text-sm min-[400px]:text-base sm:text-xl font-extrabold leading-none tracking-wide text-[#0F5132] whitespace-nowrap">
+              <div className="rounded-xl border-2 border-[#22C55E] bg-[#FFF8E7] px-1.5 py-1 min-[400px]:px-2.5 sm:px-3.5 sm:py-1.5 shadow-[0_8px_20px_rgba(0,0,0,0.45)] text-center">
+                <span className="block font-display text-[13px] min-[400px]:text-base sm:text-xl font-extrabold leading-none tracking-wide text-[#0F5132] whitespace-nowrap">
                   Ganhei????
                 </span>
-                <span className="block mt-0.5 text-[9px] sm:text-[10px] font-bold leading-none text-[#166534] whitespace-nowrap">
+                <span className="block mt-0.5 text-[8px] min-[400px]:text-[9px] sm:text-[10px] font-bold leading-none text-[#166534] whitespace-nowrap">
                   Tiago Churrasqueiro Oficial
                 </span>
               </div>
@@ -236,7 +236,7 @@ export function BbqMascotStage({
             {/* Tiago SVG */}
             <svg
               viewBox="0 0 130 120"
-              className="w-[96px] min-[400px]:w-[112px] sm:w-[146px] h-auto overflow-visible"
+              className="w-[86px] min-[400px]:w-[108px] sm:w-[146px] h-auto overflow-visible"
               role="img"
               aria-label="Boneco Tiago Churrasqueiro Oficial com placa Ganhei????"
             >

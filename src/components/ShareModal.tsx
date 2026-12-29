@@ -50,7 +50,7 @@ export function ShareModal({ open, onClose }: ShareModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="min-h-[44px] min-w-[44px] -mr-2 -mt-2 flex items-center justify-center rounded-xl text-[#A9B8AC] hover:bg-[#14261C] hover:text-[#F5F2E9] transition-colors"
+            className="min-h-[44px] min-w-[44px] -mr-2 -mt-2 flex items-center justify-center rounded-xl text-[#A9B8AC] hover:bg-[#14261C] hover:text-[#F5F2E9]"
             aria-label="Fechar compartilhamento"
           >
             <X className="h-5 w-5" />
@@ -66,7 +66,7 @@ export function ShareModal({ open, onClose }: ShareModalProps) {
             href={whatsappUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="min-h-[48px] rounded-xl bg-[#1D8C48] px-4 py-3 text-sm font-bold text-white hover:bg-[#23A656] transition-colors flex items-center justify-center gap-2"
+            className="min-h-[48px] rounded-xl bg-[#1D8C48] px-4 py-3 text-sm font-bold text-white hover:bg-[#23A656] flex items-center justify-center gap-2"
           >
             <MessageCircle className="h-4 w-4" />
             Abrir WhatsApp
@@ -74,7 +74,7 @@ export function ShareModal({ open, onClose }: ShareModalProps) {
           <button
             type="button"
             onClick={handleCopy}
-            className="min-h-[48px] rounded-xl border border-[#243B2E] bg-[#102017] px-4 py-3 text-sm font-semibold text-[#F5F2E9] hover:border-[#F2B705]/50 transition-colors flex items-center justify-center gap-2"
+            className="min-h-[48px] rounded-xl border border-[#243B2E] bg-[#102017] px-4 py-3 text-sm font-semibold text-[#F5F2E9] hover:border-[#F2B705]/50 flex items-center justify-center gap-2"
           >
             {copied ? (
               <>

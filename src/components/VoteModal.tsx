@@ -83,7 +83,7 @@ export function VoteModal({
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="min-h-[44px] min-w-[44px] -mr-2 -mt-2 flex items-center justify-center rounded-xl text-[#A9B8AC] hover:bg-[#14261C] hover:text-[#F5F2E9] transition-colors"
+            className="min-h-[44px] min-w-[44px] -mr-2 -mt-2 flex items-center justify-center rounded-xl text-[#A9B8AC] hover:bg-[#14261C] hover:text-[#F5F2E9]"
             aria-label="Fechar confirmação"
           >
             <X className="h-5 w-5" />
@@ -142,7 +142,7 @@ export function VoteModal({
                 <button
                   type="button"
                   onClick={() => window.location.reload()}
-                  className="inline-flex items-center justify-center rounded-lg border border-red-400/40 bg-red-900/40 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800/50 transition-colors"
+                  className="inline-flex items-center justify-center rounded-lg border border-red-400/40 bg-red-900/40 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800/50"
                 >
                   Recarregar página
                 </button>
@@ -161,7 +161,7 @@ export function VoteModal({
             type="button"
             onClick={onClose}
             disabled={submitting}
-            className="min-h-[48px] rounded-xl border border-[#243B2E] bg-transparent px-4 text-sm font-medium text-[#C7D2C9] hover:bg-[#14261C] hover:text-[#F5F2E9] transition-colors disabled:opacity-50"
+            className="min-h-[48px] rounded-xl border border-[#243B2E] bg-transparent px-4 text-sm font-medium text-[#C7D2C9] hover:bg-[#14261C] hover:text-[#F5F2E9] disabled:opacity-50"
           >
             Cancelar
           </button>
