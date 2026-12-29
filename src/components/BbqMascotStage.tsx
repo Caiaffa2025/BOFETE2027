@@ -1,10 +1,16 @@
-import { Sparkles } from 'lucide-react';
+import { Sparkles, Volume2, VolumeX } from 'lucide-react';
 
 interface BbqMascotStageProps {
   onLaunchFireworks: () => void;
+  soundOn: boolean;
+  onToggleSound: () => void;
 }
 
-export function BbqMascotStage({ onLaunchFireworks }: BbqMascotStageProps) {
+export function BbqMascotStage({
+  onLaunchFireworks,
+  soundOn,
+  onToggleSound,
+}: BbqMascotStageProps) {
   return (
     <section
       aria-label="Animação do churrasqueiro com placa quero Picanha do LuLA2027"
@@ -27,19 +33,34 @@ export function BbqMascotStage({ onLaunchFireworks }: BbqMascotStageProps) {
         ))}
       </div>
 
-      {/* Top right fireworks action */}
-      <div className="relative z-10 flex items-center justify-between gap-3 px-4 pt-5 sm:px-6 sm:pt-6">
+      {/* Top controls */}
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2.5 px-4 pt-5 sm:px-6 sm:pt-6">
         <p className="text-xs font-semibold uppercase tracking-wider text-[#F2B705]">
           Churrasco liberado na praça
         </p>
-        <button
-          type="button"
-          onClick={onLaunchFireworks}
-          className="min-h-[38px] rounded-xl border border-[#F2B705]/45 bg-[#102418] px-3.5 py-1.5 text-xs font-bold text-[#F2B705] hover:bg-[#173524] flex items-center gap-1.5 whitespace-nowrap shrink-0"
-        >
-          <Sparkles className="h-3.5 w-3.5 shrink-0" />
-          Soltar fogos
-        </button>
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleSound}
+            className="min-h-[38px] rounded-xl border border-[#2C4B38] bg-[#0B1A12] px-3 py-1.5 text-xs font-semibold text-[#DCE4DD] hover:border-[#F2B705]/45 flex items-center gap-1.5 whitespace-nowrap shrink-0"
+            aria-label={soundOn ? 'Desativar som dos fogos' : 'Ativar som dos fogos'}
+          >
+            {soundOn ? (
+              <Volume2 className="h-3.5 w-3.5 text-[#F2B705] shrink-0" />
+            ) : (
+              <VolumeX className="h-3.5 w-3.5 text-[#8FA294] shrink-0" />
+            )}
+            <span>{soundOn ? 'Som ativo' : 'Som mudo'}</span>
+          </button>
+          <button
+            type="button"
+            onClick={onLaunchFireworks}
+            className="min-h-[38px] rounded-xl border border-[#F2B705]/45 bg-[#102418] px-3.5 py-1.5 text-xs font-bold text-[#F2B705] hover:bg-[#173524] flex items-center gap-1.5 whitespace-nowrap shrink-0"
+          >
+            <Sparkles className="h-3.5 w-3.5 shrink-0" />
+            Soltar fogos
+          </button>
+        </div>
       </div>
 
       {/* Walking track */}

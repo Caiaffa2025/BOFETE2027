@@ -1,4 +1,5 @@
 import { useEffect, useRef } from 'react';
+import { playFireworkBurst, playFireworkLaunch } from '../utils/sounds';
 
 interface FireworksCanvasProps {
   active: boolean;
@@ -12,6 +13,8 @@ interface Rocket {
   vy: number;
   targetY: number;
   color: string;
+  pan: number;
+  intensity: number;
 }
 
 interface Spark {
@@ -40,12 +43,14 @@ export function FireworksCanvas({ active, salvoTrigger }: FireworksCanvasProps) 
   const rocketsRef = useRef<Rocket[]>([]);
   const sparksRef = useRef<Spark[]>([]);
 
-  const launchRocket = (width: number, height: number) => {
+  const launchRocket = (width: number, height: number, forceAudio = false) => {
     const color = PALETTE[Math.floor(Math.random() * PALETTE.length)];
     const x = width * (0.08 + Math.random() * 0.84);
     const y = height + 8;
     const targetY = height * (0.1 + Math.random() * 0.34);
     const speed = 7.5 + Math.random() * 3.8;
+    const pan = (x / Math.max(1, width)) * 2 - 1;
+    const intensity = 0.72 + Math.random() * 0.38;
     rocketsRef.current.push({
       x,
       y,
@@ -53,10 +58,14 @@ export function FireworksCanvas({ active, salvoTrigger }: FireworksCanvasProps) 
       vy: -speed,
       targetY,
       color,
+      pan,
+      intensity,
     });
+    playFireworkLaunch(pan, forceAudio);
   };
 
-  const explode = (x: number, y: number, baseColor: string) => {
+  const explode = (x: number, y: number, baseColor: string, pan: number, intensity: number) => {
+    playFireworkBurst(pan, intensity);
     const count = 34 + Math.floor(Math.random() * 18);
     const altColor = PALETTE[Math.floor(Math.random() * PALETTE.length)];
     for (let i = 0; i < count; i += 1) {
@@ -83,8 +92,8 @@ export function FireworksCanvas({ active, salvoTrigger }: FireworksCanvasProps) 
     const height = window.innerHeight;
     for (let i = 0; i < 4; i += 1) {
       window.setTimeout(() => {
-        launchRocket(width, height);
-      }, i * 160);
+        launchRocket(width, height, true);
+      }, i * 190);
     }
   }, [active, salvoTrigger]);
 
@@ -118,17 +127,17 @@ export function FireworksCanvas({ active, salvoTrigger }: FireworksCanvasProps) 
 
     // Opening festive volley right on landing
     launchRocket(width, height);
-    const t1 = window.setTimeout(() => launchRocket(width, height), 280);
-    const t2 = window.setTimeout(() => launchRocket(width, height), 600);
+    const t1 = window.setTimeout(() => launchRocket(width, height), 320);
+    const t2 = window.setTimeout(() => launchRocket(width, height), 700);
 
     const frame = (now: number) => {
       ctx.clearRect(0, 0, width, height);
 
-      if (now - lastAutoLaunch > 1900) {
+      if (now - lastAutoLaunch > 1950) {
         lastAutoLaunch = now;
         launchRocket(width, height);
-        if (Math.random() > 0.45) {
-          window.setTimeout(() => launchRocket(width, height), 220);
+        if (Math.random() > 0.5) {
+          window.setTimeout(() => launchRocket(width, height), 280);
         }
       }
 
@@ -152,7 +161,7 @@ export function FireworksCanvas({ active, salvoTrigger }: FireworksCanvasProps) 
         ctx.stroke();
 
         if (r.y <= r.targetY || r.vy >= -0.6) {
-          explode(r.x, r.y, r.color);
+          explode(r.x, r.y, r.color, r.pan, r.intensity);
         } else {
           nextRockets.push(r);
         }

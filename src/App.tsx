@@ -42,6 +42,7 @@ import {
   playSoftError,
   playVoteConfirm,
   setSoundEnabled,
+  unlockAudio,
 } from './utils/sounds';
 
 const HERO_IMG = '/src/assets/images/hero_churrasco_1798559870992.jpg';
@@ -97,6 +98,25 @@ export default function App() {
     playEmberTap();
     setActiveTab(tab);
   };
+
+  // Unlock Web Audio on first user gesture so firework sounds work on every browser
+  useEffect(() => {
+    const handleUnlock = () => {
+      if (unlockAudio()) {
+        window.removeEventListener('pointerdown', handleUnlock);
+        window.removeEventListener('touchstart', handleUnlock);
+        window.removeEventListener('keydown', handleUnlock);
+      }
+    };
+    window.addEventListener('pointerdown', handleUnlock, { passive: true });
+    window.addEventListener('touchstart', handleUnlock, { passive: true });
+    window.addEventListener('keydown', handleUnlock);
+    return () => {
+      window.removeEventListener('pointerdown', handleUnlock);
+      window.removeEventListener('touchstart', handleUnlock);
+      window.removeEventListener('keydown', handleUnlock);
+    };
+  }, []);
 
   // Track optional Firebase owner session (used only inside Admin PII tabs)
   useEffect(() => {
@@ -398,8 +418,14 @@ export default function App() {
 
             {/* Walking BBQ Mascot + Sign + Fireworks Trigger */}
             <BbqMascotStage
+              soundOn={soundOn}
+              onToggleSound={toggleSound}
               onLaunchFireworks={() => {
-                playEmberSpark();
+                if (!soundOn) {
+                  setSoundOn(true);
+                  setSoundEnabled(true);
+                }
+                unlockAudio();
                 setFireworkSalvo((prev) => prev + 1);
               }}
             />
