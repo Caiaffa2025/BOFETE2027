@@ -63,52 +63,45 @@ export function BbqMascotStage({
         </div>
       </div>
 
-      {/* Walking track */}
-      <div className="relative h-[235px] sm:h-[265px] w-full overflow-hidden pt-4">
+      {/* Static centered showcase — zero side-to-side movement */}
+      <div className="relative w-full overflow-hidden pt-5">
         {/* Distant skyline glow */}
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 bottom-8 h-24 bg-gradient-to-t from-[#F2B705]/10 via-[#EF4444]/5 to-transparent"
         />
 
-        {/* Walking duo: Mascot 1 (quero Picanha do LuLA2027) + Mascot 2 (Tiago Churrasqueiro Oficial) */}
-        <div className="bbq-walker h-full items-end pb-7 gap-1.5 min-[400px]:gap-3 sm:gap-5 max-w-[96%]">
+        <div className="relative z-10 flex flex-col sm:flex-row items-center sm:items-end justify-center gap-6 sm:gap-10 lg:gap-14 px-4 pb-10">
           {/* Mascot 1: Churrasqueiro com placa quero Picanha do LuLA2027 */}
-          <div className="bbq-body-bob flex flex-col items-start shrink-0">
-            {/* Readable Placard (never mirrored!) */}
-            <div className="bbq-sign-hold mb-0.5 flex flex-col items-start select-none w-full">
-              <div className="rounded-xl border-2 border-[#F2B705] bg-[#FFF8E7] px-1.5 py-1 min-[400px]:px-2 sm:px-3.5 sm:py-2 shadow-[0_8px_20px_rgba(0,0,0,0.45)] text-center">
-                <span className="block font-display text-[10px] min-[400px]:text-[13px] sm:text-xl font-extrabold leading-tight tracking-wide text-[#9B1C1C] whitespace-nowrap">
+          <div className="flex flex-col items-center sm:items-start shrink-0 max-w-full">
+            <div className="mb-1 flex flex-col items-center sm:items-start select-none w-full">
+              <div className="max-w-full rounded-xl border-2 border-[#F2B705] bg-[#FFF8E7] px-3 py-1.5 sm:px-4 sm:py-2 shadow-[0_8px_20px_rgba(0,0,0,0.45)] text-center">
+                <span className="block font-display text-base sm:text-xl font-extrabold leading-tight tracking-wide text-[#9B1C1C]">
                   quero Picanha do LuLA2027
                 </span>
               </div>
-              <div className="ml-[19.5%] h-3.5 sm:h-4 w-1.5 bg-[#8D5B34] rounded-b-sm" />
+              <div className="sm:ml-[19.5%] h-4 w-1.5 bg-[#8D5B34] rounded-b-sm" />
             </div>
 
-            {/* Character + BBQ barrel grill SVG */}
             <svg
               viewBox="0 0 210 120"
-              className="w-[138px] min-[400px]:w-[172px] sm:w-[235px] h-auto overflow-visible"
+              className="w-full max-w-[215px] sm:max-w-[245px] h-auto"
               role="img"
-              aria-label="Boneco churrasqueiro andando e assando picanha na grelha com placa quero Picanha do LuLA2027"
+              aria-label="Boneco churrasqueiro assando picanha na grelha com placa quero Picanha do LuLA2027"
             >
-              {/* Rising smoke wisps */}
-              <g fill="#E6ECE8">
-                <circle className="bbq-smoke-1" cx="152" cy="48" r="7" />
-                <circle className="bbq-smoke-2" cx="164" cy="45" r="8.5" />
-                <circle className="bbq-smoke-3" cx="144" cy="44" r="6" />
+              {/* Soft static smoke puffs */}
+              <g fill="#E6ECE8" opacity="0.32">
+                <circle cx="152" cy="40" r="6" />
+                <circle cx="163" cy="30" r="7.5" />
+                <circle cx="148" cy="24" r="5" />
               </g>
 
               {/* Character Legs */}
               <g>
-                <g className="bbq-leg-l">
-                  <rect x="61" y="84" width="9" height="24" rx="4" fill="#1F3A52" />
-                  <rect x="59" y="104" width="16" height="7" rx="3.5" fill="#111815" />
-                </g>
-                <g className="bbq-leg-r">
-                  <rect x="76" y="84" width="9" height="24" rx="4" fill="#162B3D" />
-                  <rect x="75" y="104" width="16" height="7" rx="3.5" fill="#111815" />
-                </g>
+                <rect x="61" y="84" width="9" height="24" rx="4" fill="#1F3A52" />
+                <rect x="59" y="104" width="16" height="7" rx="3.5" fill="#111815" />
+                <rect x="76" y="84" width="9" height="24" rx="4" fill="#162B3D" />
+                <rect x="75" y="104" width="16" height="7" rx="3.5" fill="#111815" />
               </g>
 
               {/* Left arm holding sign pole */}
@@ -143,8 +136,8 @@ export function BbqMascotStage({
                 fill="none"
               />
 
-              {/* Right arm flipping picanha with tongs */}
-              <g className="bbq-arm-grill">
+              {/* Right arm holding tongs */}
+              <g>
                 <path
                   d="M87 56 L112 63"
                   stroke="#E5B08C"
@@ -159,7 +152,7 @@ export function BbqMascotStage({
                 />
               </g>
 
-              {/* Rolling BBQ Barrel Grill */}
+              {/* BBQ Barrel Grill */}
               <g>
                 <line x1="128" y1="80" x2="122" y2="108" stroke="#334155" strokeWidth="4" strokeLinecap="round" />
                 <line x1="176" y1="80" x2="180" y2="106" stroke="#334155" strokeWidth="4" strokeLinecap="round" />
@@ -167,12 +160,10 @@ export function BbqMascotStage({
                 <path d="M126 68 L112 65" stroke="#475569" strokeWidth="3.5" strokeLinecap="round" />
 
                 <path
-                  className="bbq-flame-1"
                   d="M138 66 Q142 51 148 66 Q152 55 156 66 Z"
                   fill="#F97316"
                 />
                 <path
-                  className="bbq-flame-2"
                   d="M153 66 Q158 49 164 66 Q168 54 172 66 Z"
                   fill="#F2B705"
                 />
@@ -198,12 +189,12 @@ export function BbqMascotStage({
                 />
                 <rect x="126" y="70" width="56" height="3" rx="1.5" fill="#EF4444" opacity="0.5" />
 
-                <g className="bbq-wheel">
+                <g>
                   <circle cx="122" cy="108" r="7" fill="#0F172A" stroke="#F2B705" strokeWidth="2" />
                   <line x1="122" y1="102" x2="122" y2="114" stroke="#94A3B8" strokeWidth="1.5" />
                   <line x1="116" y1="108" x2="128" y2="108" stroke="#94A3B8" strokeWidth="1.5" />
                 </g>
-                <g className="bbq-wheel">
+                <g>
                   <circle cx="180" cy="108" r="7" fill="#0F172A" stroke="#F2B705" strokeWidth="2" />
                   <line x1="180" y1="102" x2="180" y2="114" stroke="#94A3B8" strokeWidth="1.5" />
                   <line x1="174" y1="108" x2="186" y2="108" stroke="#94A3B8" strokeWidth="1.5" />
@@ -213,43 +204,31 @@ export function BbqMascotStage({
           </div>
 
           {/* Mascot 2: Tiago Churrasqueiro Oficial com placa Ganhei???? */}
-          <div
-            className="bbq-body-bob flex flex-col items-center shrink-0"
-            style={{ animationDelay: '-0.26s' }}
-          >
-            {/* Readable Placard (never mirrored!) */}
-            <div
-              className="bbq-sign-hold mb-0.5 flex flex-col items-center select-none"
-              style={{ animationDelay: '-0.6s' }}
-            >
-              <div className="rounded-xl border-2 border-[#22C55E] bg-[#FFF8E7] px-1.5 py-1 min-[400px]:px-2.5 sm:px-3.5 sm:py-1.5 shadow-[0_8px_20px_rgba(0,0,0,0.45)] text-center">
-                <span className="block font-display text-[13px] min-[400px]:text-base sm:text-xl font-extrabold leading-none tracking-wide text-[#0F5132] whitespace-nowrap">
+          <div className="flex flex-col items-center shrink-0 max-w-full">
+            <div className="mb-1 flex flex-col items-center select-none">
+              <div className="max-w-full rounded-xl border-2 border-[#22C55E] bg-[#FFF8E7] px-3.5 py-1.5 shadow-[0_8px_20px_rgba(0,0,0,0.45)] text-center">
+                <span className="block font-display text-lg sm:text-xl font-extrabold leading-none tracking-wide text-[#0F5132]">
                   Ganhei????
                 </span>
-                <span className="block mt-0.5 text-[8px] min-[400px]:text-[9px] sm:text-[10px] font-bold leading-none text-[#166534] whitespace-nowrap">
+                <span className="block mt-0.5 text-[10px] sm:text-xs font-bold leading-none text-[#166534]">
                   Tiago Churrasqueiro Oficial
                 </span>
               </div>
-              <div className="h-3.5 sm:h-4 w-1.5 bg-[#8D5B34] rounded-b-sm" />
+              <div className="h-4 w-1.5 bg-[#8D5B34] rounded-b-sm" />
             </div>
 
-            {/* Tiago SVG */}
             <svg
               viewBox="0 0 130 120"
-              className="w-[86px] min-[400px]:w-[108px] sm:w-[146px] h-auto overflow-visible"
+              className="w-full max-w-[138px] sm:max-w-[152px] h-auto"
               role="img"
               aria-label="Boneco Tiago Churrasqueiro Oficial com placa Ganhei????"
             >
               {/* Character Legs */}
               <g>
-                <g className="bbq-leg-l" style={{ animationDelay: '-0.26s' }}>
-                  <rect x="52" y="84" width="9" height="24" rx="4" fill="#1E293B" />
-                  <rect x="50" y="104" width="16" height="7" rx="3.5" fill="#0B1310" />
-                </g>
-                <g className="bbq-leg-r" style={{ animationDelay: '-0.26s' }}>
-                  <rect x="67" y="84" width="9" height="24" rx="4" fill="#0F172A" />
-                  <rect x="66" y="104" width="16" height="7" rx="3.5" fill="#0B1310" />
-                </g>
+                <rect x="52" y="84" width="9" height="24" rx="4" fill="#1E293B" />
+                <rect x="50" y="104" width="16" height="7" rx="3.5" fill="#0B1310" />
+                <rect x="67" y="84" width="9" height="24" rx="4" fill="#0F172A" />
+                <rect x="66" y="104" width="16" height="7" rx="3.5" fill="#0B1310" />
               </g>
 
               {/* Left arm holding the Ganhei???? sign pole */}
@@ -269,15 +248,13 @@ export function BbqMascotStage({
               <circle cx="64" cy="75" r="4.5" fill="#F2B705" />
               <path d="M53 48 L53 56 M75 48 L75 56" stroke="#15803D" strokeWidth="3" />
 
-              {/* Head + dark beard/hair + golden chef toque */}
+              {/* Head + chef toque */}
               <circle cx="64" cy="34" r="15" fill="#D99B72" />
-              {/* Cap / Chef hat with gold band */}
               <rect x="48" y="16" width="32" height="8" rx="3" fill="#F5F2E9" />
               <rect x="48" y="21" width="32" height="3" rx="1.5" fill="#F2B705" />
               <circle cx="55" cy="12" r="8" fill="#F5F2E9" />
               <circle cx="64" cy="9" r="9.5" fill="#F5F2E9" />
               <circle cx="73" cy="12" r="8" fill="#F5F2E9" />
-              {/* Confused/curious eyebrows & big grin */}
               <path d="M56 26 L62 24.5" stroke="#2D1A10" strokeWidth="2" strokeLinecap="round" />
               <path d="M67 25 L73 27" stroke="#2D1A10" strokeWidth="2" strokeLinecap="round" />
               <circle cx="60" cy="31" r="1.9" fill="#1A1A1A" />
@@ -290,15 +267,14 @@ export function BbqMascotStage({
                 fill="none"
               />
 
-              {/* Right arm raising BBQ skewer / spatula */}
-              <g className="bbq-arm-grill" style={{ animationDelay: '-0.35s' }}>
+              {/* Right arm raising BBQ skewer */}
+              <g>
                 <path
                   d="M78 55 L100 44"
                   stroke="#D99B72"
                   strokeWidth="7"
                   strokeLinecap="round"
                 />
-                {/* Metal skewer with picanha cubes */}
                 <line
                   x1="98"
                   y1="45"

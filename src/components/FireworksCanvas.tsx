@@ -88,8 +88,8 @@ export function FireworksCanvas({ active, salvoTrigger }: FireworksCanvasProps) 
     if (!active || salvoTrigger === 0) return;
     const canvas = canvasRef.current;
     if (!canvas) return;
-    const width = window.innerWidth;
-    const height = window.innerHeight;
+    const width = document.documentElement.clientWidth;
+    const height = document.documentElement.clientHeight;
     for (let i = 0; i < 4; i += 1) {
       window.setTimeout(() => {
         launchRocket(width, height, true);
@@ -108,17 +108,17 @@ export function FireworksCanvas({ active, salvoTrigger }: FireworksCanvasProps) 
 
     let rafId = 0;
     let lastAutoLaunch = 0;
-    let width = window.innerWidth;
-    let height = window.innerHeight;
+    let width = document.documentElement.clientWidth;
+    let height = document.documentElement.clientHeight;
 
     const resize = () => {
       const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      width = window.innerWidth;
-      height = window.innerHeight;
+      width = document.documentElement.clientWidth;
+      height = document.documentElement.clientHeight;
       canvas.width = Math.floor(width * dpr);
       canvas.height = Math.floor(height * dpr);
-      canvas.style.width = `${width}px`;
-      canvas.style.height = `${height}px`;
+      canvas.style.width = '100%';
+      canvas.style.height = '100%';
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     };
 
