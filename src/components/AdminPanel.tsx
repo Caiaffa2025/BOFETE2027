@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react';
 import {
   Download,
   Eye,
@@ -6,6 +6,8 @@ import {
   FileSpreadsheet,
   FileText,
   History,
+  KeyRound,
+  Loader2,
   Lock,
   LogOut,
   Play,
@@ -32,6 +34,8 @@ import { formatTimestampPtBR, formatWhatsAppInput } from '../utils/normalize';
 interface AdminPanelProps {
   user: User | null;
   isAdmin: boolean;
+  adminToken: string | null;
+  onAdminTokenChange: (token: string | null) => void;
   config: ElectionConfig | null;
   ranking: RankedCandidate[];
   totalVotes: number;
@@ -52,6 +56,8 @@ const ACTION_LABELS: Record<AuditLog['action'], string> = {
 export function AdminPanel({
   user,
   isAdmin,
+  adminToken,
+  onAdminTokenChange,
   config,
   ranking,
   totalVotes,
@@ -70,8 +76,139 @@ export function AdminPanel({
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState('');
 
+  // Server-side passcode gate state
+  const [gateLoading, setGateLoading] = useState(false);
+  const [passcodeConfigured, setPasscodeConfigured] = useState<boolean | null>(null);
+  const [passcodeSource, setPasscodeSource] = useState<'env' | 'claimed' | 'none'>('none');
+  const [unlocked, setUnlocked] = useState(false);
+  const [passcodeInput, setPasscodeInput] = useState('');
+  const [passcodeConfirmInput, setPasscodeConfirmInput] = useState('');
+  const [showPasscode, setShowPasscode] = useState(false);
+  const [passcodeError, setPasscodeError] = useState<string | null>(null);
+  const [passcodeSubmitting, setPasscodeSubmitting] = useState(false);
+
+  const checkPasscodeStatus = useCallback(async () => {
+    if (!isAdmin) {
+      setUnlocked(false);
+      return;
+    }
+    setGateLoading(true);
+    try {
+      const headers: Record<string, string> = {};
+      if (adminToken) headers.Authorization = `Bearer ${adminToken}`;
+      const res = await fetch('/api/admin/status', { headers });
+      if (!res.ok) throw new Error('Falha ao verificar status');
+      const data = (await res.json()) as {
+        configured: boolean;
+        source: 'env' | 'claimed' | 'none';
+        unlocked: boolean;
+      };
+      setPasscodeConfigured(data.configured);
+      setPasscodeSource(data.source);
+      setUnlocked(data.unlocked);
+      if (!data.unlocked && adminToken) {
+        onAdminTokenChange(null);
+      }
+    } catch {
+      setPasscodeError('Não foi possível validar o acesso do servidor. Recarregue a página.');
+    } finally {
+      setGateLoading(false);
+    }
+  }, [isAdmin, adminToken, onAdminTokenChange]);
+
+  useEffect(() => {
+    void checkPasscodeStatus();
+  }, [checkPasscodeStatus]);
+
+  const handleUnlockSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setPasscodeError(null);
+    if (!passcodeInput.trim()) {
+      setPasscodeError('Digite a senha do administrador.');
+      return;
+    }
+    setPasscodeSubmitting(true);
+    try {
+      const res = await fetch('/api/admin/verify-passcode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: passcodeInput }),
+      });
+      const data = (await res.json()) as { token?: string; error?: string };
+      if (!res.ok || !data.token) {
+        setPasscodeError(data.error || 'Senha incorreta.');
+        return;
+      }
+      setPasscodeInput('');
+      onAdminTokenChange(data.token);
+      setUnlocked(true);
+    } catch {
+      setPasscodeError('Erro de conexão ao verificar a senha.');
+    } finally {
+      setPasscodeSubmitting(false);
+    }
+  };
+
+  const handleSetupPasscodeSubmit = async (e: FormEvent) => {
+    e.preventDefault();
+    setPasscodeError(null);
+    if (passcodeInput.trim().length < 4) {
+      setPasscodeError('A senha deve ter pelo menos 4 caracteres.');
+      return;
+    }
+    if (passcodeInput !== passcodeConfirmInput) {
+      setPasscodeError('As senhas digitadas não coincidem.');
+      return;
+    }
+    setPasscodeSubmitting(true);
+    try {
+      const res = await fetch('/api/admin/setup-passcode', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ passcode: passcodeInput }),
+      });
+      const data = (await res.json()) as {
+        token?: string;
+        source?: 'env' | 'claimed' | 'none';
+        error?: string;
+      };
+      if (!res.ok || !data.token) {
+        setPasscodeError(data.error || 'Não foi possível definir a senha.');
+        return;
+      }
+      setPasscodeInput('');
+      setPasscodeConfirmInput('');
+      setPasscodeConfigured(true);
+      setPasscodeSource(data.source ?? 'claimed');
+      onAdminTokenChange(data.token);
+      setUnlocked(true);
+    } catch {
+      setPasscodeError('Erro de conexão ao salvar a senha.');
+    } finally {
+      setPasscodeSubmitting(false);
+    }
+  };
+
+  const handleLockPanel = async () => {
+    if (adminToken) {
+      try {
+        await fetch('/api/admin/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+      } catch {
+        // Ignore network errors while clearing local session state
+      }
+    }
+    onAdminTokenChange(null);
+    setUnlocked(false);
+    setPasscodeInput('');
+    setParticipants([]);
+    setAuditLogs([]);
+  };
+
   const loadAdminRecords = useCallback(async () => {
-    if (!isAdmin || !config) return;
+    if (!isAdmin || !unlocked || !config) return;
     setLoadingData(true);
     try {
       const [list, logs] = await Promise.all([
@@ -85,7 +222,7 @@ export function AdminPanel({
     } finally {
       setLoadingData(false);
     }
-  }, [isAdmin, config, roundFilter]);
+  }, [isAdmin, unlocked, config, roundFilter]);
 
   useEffect(() => {
     void loadAdminRecords();
@@ -235,6 +372,120 @@ export function AdminPanel({
     );
   }
 
+  if (!unlocked) {
+    if (gateLoading && passcodeConfigured === null) {
+      return (
+        <section className="max-w-lg mx-auto rounded-3xl border border-[#1E3527] bg-[#0B1710] p-8 text-center">
+          <Loader2 className="h-6 w-6 animate-spin text-[#F2B705] mx-auto" />
+          <p className="mt-3 text-sm text-[#A9B8AC]">Verificando proteção do painel...</p>
+        </section>
+      );
+    }
+
+    const needsSetup = passcodeConfigured === false;
+
+    return (
+      <section className="max-w-md mx-auto rounded-3xl border border-[#1E3527] bg-[#0B1710] p-7 sm:p-8">
+        <div className="mx-auto h-14 w-14 rounded-2xl border border-[#243B2E] bg-[#102017] flex items-center justify-center text-[#F2B705]">
+          <KeyRound className="h-6 w-6" />
+        </div>
+        <h2 className="mt-5 text-center font-display text-3xl font-bold text-[#F5F2E9]">
+          {needsSetup ? 'Definir senha do admin' : 'Painel protegido por senha'}
+        </h2>
+        <p className="mt-2 text-center text-sm text-[#A9B8AC] leading-relaxed">
+          {needsSetup
+            ? 'Crie a senha oculta do administrador para proteger este painel. Para torná-la permanente entre reinícios, configure também ADMIN_PASSCODE em Settings → Secrets.'
+            : 'Digite a senha do administrador para liberar os controles, participantes e exportações.'}
+        </p>
+
+        <form
+          onSubmit={needsSetup ? handleSetupPasscodeSubmit : handleUnlockSubmit}
+          className="mt-6 space-y-4"
+        >
+          <div>
+            <label
+              htmlFor="admin-passcode-input"
+              className="block text-xs font-medium text-[#C7D2C9] mb-1.5"
+            >
+              {needsSetup ? 'Nova senha do administrador' : 'Senha do administrador'}
+            </label>
+            <div className="relative">
+              <input
+                id="admin-passcode-input"
+                type={showPasscode ? 'text' : 'password'}
+                autoComplete={needsSetup ? 'new-password' : 'current-password'}
+                maxLength={128}
+                value={passcodeInput}
+                onChange={(e) => setPasscodeInput(e.target.value)}
+                placeholder="••••"
+                className="w-full min-h-[48px] rounded-xl border border-[#243B2E] bg-[#060D09] pl-4 pr-12 text-sm text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25"
+              />
+              <button
+                type="button"
+                onClick={() => setShowPasscode((prev) => !prev)}
+                className="min-h-[44px] min-w-[44px] absolute right-1 top-1/2 -translate-y-1/2 flex items-center justify-center rounded-lg text-[#92A598] hover:text-[#F5F2E9]"
+                aria-label={showPasscode ? 'Ocultar senha' : 'Mostrar senha'}
+              >
+                {showPasscode ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}
+              </button>
+            </div>
+          </div>
+
+          {needsSetup ? (
+            <div>
+              <label
+                htmlFor="admin-passcode-confirm"
+                className="block text-xs font-medium text-[#C7D2C9] mb-1.5"
+              >
+                Confirmar senha
+              </label>
+              <input
+                id="admin-passcode-confirm"
+                type={showPasscode ? 'text' : 'password'}
+                autoComplete="new-password"
+                maxLength={128}
+                value={passcodeConfirmInput}
+                onChange={(e) => setPasscodeConfirmInput(e.target.value)}
+                placeholder="••••"
+                className="w-full min-h-[48px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-sm text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25"
+              />
+            </div>
+          ) : null}
+
+          {passcodeError ? (
+            <p className="rounded-xl border border-red-500/35 bg-red-950/40 px-3.5 py-2.5 text-xs text-red-200">
+              {passcodeError}
+            </p>
+          ) : null}
+
+          <button
+            type="submit"
+            disabled={passcodeSubmitting}
+            className="w-full min-h-[48px] rounded-xl bg-[#F2B705] px-5 py-3 text-sm font-bold text-[#06110A] hover:bg-[#FFD147] transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+          >
+            {passcodeSubmitting ? (
+              <Loader2 className="h-4 w-4 animate-spin" />
+            ) : (
+              <Lock className="h-4 w-4" />
+            )}
+            {needsSetup ? 'Salvar senha e desbloquear' : 'Desbloquear painel'}
+          </button>
+        </form>
+
+        <div className="mt-5 pt-4 border-t border-[#1B2F23] flex items-center justify-between text-xs text-[#8E9E92]">
+          <span className="truncate">{user.email}</span>
+          <button
+            type="button"
+            onClick={() => void onSignOut()}
+            className="text-[#F2B705] hover:underline shrink-0 ml-2 font-medium"
+          >
+            Sair
+          </button>
+        </div>
+      </section>
+    );
+  }
+
   if (!config) {
     return (
       <section className="max-w-xl mx-auto rounded-3xl border border-[#F2B705]/35 bg-[#0B1710] p-8 text-center">
@@ -270,7 +521,7 @@ export function AdminPanel({
             Controle da eleição
           </h2>
         </div>
-        <div className="flex items-center gap-3 shrink-0">
+        <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
             onClick={() => void loadAdminRecords()}
@@ -282,6 +533,14 @@ export function AdminPanel({
           </button>
           <button
             type="button"
+            onClick={() => void handleLockPanel()}
+            className="min-h-[44px] rounded-xl border border-[#243B2E] bg-[#102017] px-4 py-2 text-xs font-medium text-[#F2B705] hover:border-[#F2B705]/50 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
+          >
+            <Lock className="h-3.5 w-3.5" />
+            Bloquear
+          </button>
+          <button
+            type="button"
             onClick={() => void onSignOut()}
             className="min-h-[44px] rounded-xl border border-[#243B2E] bg-transparent px-4 py-2 text-xs font-medium text-[#A9B8AC] hover:text-[#F5F2E9] transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
           >
@@ -290,6 +549,13 @@ export function AdminPanel({
           </button>
         </div>
       </div>
+
+      {passcodeSource === 'claimed' ? (
+        <div className="rounded-2xl border border-[#F2B705]/30 bg-[#121C10] px-4 py-3 text-xs text-[#E8DFC0]">
+          Senha temporária ativa em memória. Para manter a proteção após reinícios e antes de
+          publicar, defina <strong>ADMIN_PASSCODE</strong> em Settings → Secrets.
+        </div>
+      ) : null}
 
       {feedback ? (
         <div

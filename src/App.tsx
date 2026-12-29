@@ -60,6 +60,7 @@ export default function App() {
   const [authReady, setAuthReady] = useState(false);
   const [user, setUser] = useState<User | null>(null);
   const [isAdmin, setIsAdmin] = useState(false);
+  const [adminToken, setAdminToken] = useState<string | null>(null);
 
   const [config, setConfig] = useState<ElectionConfig | null>(null);
   const [configLoaded, setConfigLoaded] = useState(false);
@@ -153,11 +154,13 @@ export default function App() {
     return unsub;
   }, []);
 
+  const isAdminUnlocked = isAdmin && Boolean(adminToken);
+
   const canReadTally = useMemo(() => {
     if (!config) return false;
-    if (isAdmin) return true;
+    if (isAdminUnlocked) return true;
     return config.status === 'closed' || !config.hideResultsUntilClosed;
-  }, [config, isAdmin]);
+  }, [config, isAdminUnlocked]);
 
   // Live tally subscription (strictly gated when hidden)
   useEffect(() => {
@@ -207,7 +210,9 @@ export default function App() {
   );
 
   const isClosed = config?.status === 'closed';
-  const hideResultsForVisitor = Boolean(config?.hideResultsUntilClosed && !isClosed && !isAdmin);
+  const hideResultsForVisitor = Boolean(
+    config?.hideResultsUntilClosed && !isClosed && !isAdminUnlocked,
+  );
 
   const handleSignIn = async () => {
     setAuthNotice(null);
@@ -221,6 +226,17 @@ export default function App() {
   };
 
   const handleSignOut = async () => {
+    if (adminToken) {
+      try {
+        await fetch('/api/admin/logout', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+      } catch {
+        // Ignore network errors on sign-out cleanup
+      }
+    }
+    setAdminToken(null);
     await signOut(auth);
     setMyVote(null);
   };
@@ -597,7 +613,7 @@ export default function App() {
               isHiddenForUser={hideResultsForVisitor}
               isClosed={isClosed}
               round={config?.round ?? 1}
-              isAdminView={Boolean(config?.hideResultsUntilClosed && !isClosed && isAdmin)}
+              isAdminView={Boolean(config?.hideResultsUntilClosed && !isClosed && isAdminUnlocked)}
             />
 
             {/* Thematic BBQ Photography Trio */}
@@ -652,7 +668,7 @@ export default function App() {
               isHiddenForUser={hideResultsForVisitor}
               isClosed={isClosed}
               round={config?.round ?? 1}
-              isAdminView={Boolean(config?.hideResultsUntilClosed && !isClosed && isAdmin)}
+              isAdminView={Boolean(config?.hideResultsUntilClosed && !isClosed && isAdminUnlocked)}
             />
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               {!isClosed && !myVote ? (
@@ -679,6 +695,8 @@ export default function App() {
           <AdminPanel
             user={user}
             isAdmin={isAdmin}
+            adminToken={adminToken}
+            onAdminTokenChange={setAdminToken}
             config={config}
             ranking={ranking}
             totalVotes={tally.totalVotes}
