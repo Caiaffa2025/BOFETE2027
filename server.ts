@@ -173,7 +173,11 @@ function saveStore(data: PersistedStore): void {
   const fd = fs.openSync(tmpPath, 'w');
   try {
     fs.writeFileSync(fd, serialized, 'utf8');
-    fs.fsyncSync(fd);
+    try {
+      fs.fsyncSync(fd);
+    } catch {
+      // Some container overlay filesystems do not support fsync on temp files
+    }
   } finally {
     fs.closeSync(fd);
   }
@@ -336,7 +340,12 @@ function parseCookies(header?: string): Record<string, string> {
     if (eq <= 0) continue;
     const key = part.slice(0, eq).trim();
     const val = part.slice(eq + 1).trim();
-    out[key] = decodeURIComponent(val);
+    if (!key) continue;
+    try {
+      out[key] = decodeURIComponent(val);
+    } catch {
+      out[key] = val;
+    }
   }
   return out;
 }
@@ -435,6 +444,15 @@ async function startServer() {
   app.set('trust proxy', 1);
   app.disable('x-powered-by');
   app.use(express.json({ limit: '16kb' }));
+  app.use(
+    (err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
+      if (err && typeof err === 'object' && 'type' in err && (err as { type?: string }).type === 'entity.parse.failed') {
+        res.status(400).json({ error: 'Formato de dados inválido.' });
+        return;
+      }
+      next(err);
+    },
+  );
 
   // -------------------------------------------------------------------------
   // Public state & live SSE stream (zero PII exposed)
@@ -579,9 +597,19 @@ async function startServer() {
       votedAt,
     };
 
-    store.participants.unshift(record);
-    store.config.updatedAt = votedAt;
-    saveStore(store);
+    const previousUpdatedAt = store.config.updatedAt;
+    try {
+      store.participants.unshift(record);
+      store.config.updatedAt = votedAt;
+      saveStore(store);
+    } catch (err) {
+      store.participants = store.participants.filter((p) => p.id !== record.id);
+      store.config.updatedAt = previousUpdatedAt;
+      console.error('Failed to persist vote:', err);
+      res.status(500).json({ error: 'Não foi possível gravar seu voto agora. Tente novamente.' });
+      return;
+    }
+
     setVoterDeviceCookie(res, voterDeviceId);
     broadcastState();
 

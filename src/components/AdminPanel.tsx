@@ -38,6 +38,15 @@ const ACTION_LABELS: Record<AuditLog['action'], string> = {
   add_admin: 'Administrador adicionado',
 };
 
+async function parseJsonSafe<T>(res: Response): Promise<T | null> {
+  try {
+    const text = await res.text();
+    return text ? (JSON.parse(text) as T) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function AdminPanel({
   adminToken,
   onAdminTokenChange,
@@ -76,11 +85,12 @@ export function AdminPanel({
       if (adminToken) headers.Authorization = `Bearer ${adminToken}`;
       const res = await fetch('/api/admin/status', { headers });
       if (!res.ok) throw new Error('status');
-      const data = (await res.json()) as {
+      const data = await parseJsonSafe<{
         configured: boolean;
         source: 'env' | 'claimed' | 'none';
         unlocked: boolean;
-      };
+      }>(res);
+      if (!data) throw new Error('status');
       setPasscodeConfigured(data.configured);
       setPasscodeSource(data.source);
       setUnlocked(data.unlocked);
@@ -98,45 +108,53 @@ export function AdminPanel({
     void checkPasscodeStatus();
   }, [checkPasscodeStatus]);
 
-  const loadAdminOverview = useCallback(async () => {
-    if (!unlocked || !adminToken) return;
-    setLoadingData(true);
-    try {
-      const qs =
-        roundFilter === 'current' && config ? `?round=${encodeURIComponent(String(config.round))}` : '';
-      const res = await fetch(`/api/admin/overview${qs}`, {
-        headers: { Authorization: `Bearer ${adminToken}` },
-      });
-      if (res.status === 401) {
-        onAdminTokenChange(null);
-        setUnlocked(false);
-        return;
+  const activeRound = config?.round;
+
+  const loadAdminOverview = useCallback(
+    async (roundOverride?: number) => {
+      if (!unlocked || !adminToken) return;
+      setLoadingData(true);
+      try {
+        const targetRound = roundOverride ?? activeRound;
+        const qs =
+          roundFilter === 'current' && typeof targetRound === 'number'
+            ? `?round=${encodeURIComponent(String(targetRound))}`
+            : '';
+        const res = await fetch(`/api/admin/overview${qs}`, {
+          headers: { Authorization: `Bearer ${adminToken}` },
+        });
+        if (res.status === 401) {
+          onAdminTokenChange(null);
+          setUnlocked(false);
+          return;
+        }
+        if (!res.ok) throw new Error('overview');
+        const data = await parseJsonSafe<{
+          config: ElectionConfig;
+          tally: Tally;
+          totalAllRoundsVotes?: number;
+          participants: ParticipantRecord[];
+          auditLogs: AuditLog[];
+        }>(res);
+        if (!data) throw new Error('overview');
+        setParticipants(data.participants);
+        setAuditLogs(data.auditLogs);
+        if (typeof data.totalAllRoundsVotes === 'number') {
+          setTotalAllRoundsVotes(data.totalAllRoundsVotes);
+        }
+        onAdminDataRefresh(data.config, data.tally);
+      } catch {
+        setFeedback({ type: 'err', text: 'Não foi possível carregar os registros administrativos.' });
+      } finally {
+        setLoadingData(false);
       }
-      if (!res.ok) throw new Error('overview');
-      const data = (await res.json()) as {
-        config: ElectionConfig;
-        tally: Tally;
-        totalAllRoundsVotes?: number;
-        participants: ParticipantRecord[];
-        auditLogs: AuditLog[];
-      };
-      setParticipants(data.participants);
-      setAuditLogs(data.auditLogs);
-      if (typeof data.totalAllRoundsVotes === 'number') {
-        setTotalAllRoundsVotes(data.totalAllRoundsVotes);
-      }
-      onAdminDataRefresh(data.config, data.tally);
-    } catch {
-      setFeedback({ type: 'err', text: 'Não foi possível carregar os registros administrativos.' });
-    } finally {
-      setLoadingData(false);
-    }
-  }, [unlocked, adminToken, roundFilter, config, onAdminTokenChange, onAdminDataRefresh]);
+    },
+    [unlocked, adminToken, roundFilter, activeRound, onAdminTokenChange, onAdminDataRefresh],
+  );
 
   useEffect(() => {
     void loadAdminOverview();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [unlocked, adminToken, roundFilter, totalVotes, config?.round]);
+  }, [loadAdminOverview, totalVotes]);
 
   const handleUnlockSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -152,9 +170,9 @@ export function AdminPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ passcode: passcodeInput }),
       });
-      const data = (await res.json()) as { token?: string; error?: string };
-      if (!res.ok || !data.token) {
-        setPasscodeError(data.error || 'Senha incorreta.');
+      const data = await parseJsonSafe<{ token?: string; error?: string }>(res);
+      if (!res.ok || !data?.token) {
+        setPasscodeError(data?.error || 'Senha incorreta.');
         return;
       }
       setPasscodeInput('');
@@ -186,13 +204,13 @@ export function AdminPanel({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ passcode: passcodeInput }),
       });
-      const data = (await res.json()) as {
+      const data = await parseJsonSafe<{
         token?: string;
         source?: 'env' | 'claimed' | 'none';
         error?: string;
-      };
-      if (!res.ok || !data.token) {
-        setPasscodeError(data.error || 'Não foi possível definir a senha.');
+      }>(res);
+      if (!res.ok || !data?.token) {
+        setPasscodeError(data?.error || 'Não foi possível definir a senha.');
         return;
       }
       setPasscodeInput('');
@@ -241,6 +259,12 @@ export function AdminPanel({
         },
         body: JSON.stringify({ status: next }),
       });
+      if (res.status === 401) {
+        onAdminTokenChange(null);
+        setUnlocked(false);
+        setPasscodeError('Sua sessão expirou. Digite a senha novamente.');
+        return;
+      }
       if (!res.ok) throw new Error('status');
       setFeedback({
         type: 'ok',
@@ -267,6 +291,12 @@ export function AdminPanel({
         },
         body: JSON.stringify({ hideResultsUntilClosed: !config.hideResultsUntilClosed }),
       });
+      if (res.status === 401) {
+        onAdminTokenChange(null);
+        setUnlocked(false);
+        setPasscodeError('Sua sessão expirou. Digite a senha novamente.');
+        return;
+      }
       if (!res.ok) throw new Error('visibility');
       setFeedback({
         type: 'ok',
@@ -295,14 +325,23 @@ export function AdminPanel({
         },
         body: JSON.stringify({ confirm: resetConfirmText }),
       });
+      if (res.status === 401) {
+        onAdminTokenChange(null);
+        setUnlocked(false);
+        setResetModalOpen(false);
+        setPasscodeError('Sua sessão expirou. Digite a senha novamente.');
+        return;
+      }
       if (!res.ok) throw new Error('reset');
+      const resetData = await parseJsonSafe<{ config?: ElectionConfig }>(res);
+      const newRound = resetData?.config?.round ?? config.round + 1;
       setResetModalOpen(false);
       setResetConfirmText('');
       setFeedback({
         type: 'ok',
-        text: `Nova rodada #${config.round + 1} aberta. Os registros anteriores continuam salvos no histórico.`,
+        text: `Nova rodada #${newRound} aberta. Os registros anteriores continuam salvos no histórico.`,
       });
-      await loadAdminOverview();
+      await loadAdminOverview(newRound);
     } catch {
       setFeedback({ type: 'err', text: 'Falha ao reiniciar a votação.' });
     } finally {
@@ -317,7 +356,7 @@ export function AdminPanel({
       (p) =>
         p.fullName.toLowerCase().includes(q) ||
         p.candidateName.toLowerCase().includes(q) ||
-        p.whatsapp.includes(q.replace(/\D/g, '') || '__none__'),
+        (p.whatsapp || '').includes(q.replace(/\D/g, '') || '__none__'),
     );
   }, [participants, searchTerm]);
 

@@ -91,27 +91,35 @@ export default function App() {
       const headers: Record<string, string> = {};
       const token = tokenOverride !== undefined ? tokenOverride : adminToken;
       if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch('/api/state', { headers });
+      const res = await fetch('/api/state', { headers, credentials: 'same-origin' });
       if (!res.ok) return;
-      const data = (await res.json()) as {
-        config: ElectionConfig;
-        candidates: Candidate[];
-        tally: Tally | null;
-        myVote: MyVoteSummary | null;
+      const text = await res.text();
+      if (!text) return;
+      const data = JSON.parse(text) as {
+        config?: ElectionConfig;
+        candidates?: Candidate[];
+        tally?: Tally | null;
+        myVote?: MyVoteSummary | null;
       };
-      setConfig(data.config);
+      if (data.config) setConfig(data.config);
       if (Array.isArray(data.candidates) && data.candidates.length > 0) {
         setCandidates(data.candidates);
       }
-      setTally(data.tally);
-      setMyVote(data.myVote);
+      if (data.tally !== undefined) setTally(data.tally);
+      if (data.myVote !== undefined) setMyVote(data.myVote);
     } catch {
-      // Transient fetch error ignored; SSE stream recovers automatically
+      // Transient fetch error ignored; SSE stream/interval recovers automatically
     }
   }, [adminToken]);
 
   useEffect(() => {
     void fetchState();
+    const timer = window.setInterval(() => {
+      if (document.visibilityState === 'visible') {
+        void fetchState();
+      }
+    }, 20000);
+    return () => window.clearInterval(timer);
   }, [fetchState]);
 
   // Real-time Server-Sent Events stream for all participants
@@ -180,30 +188,48 @@ export default function App() {
 
   const handleConfirmVote = async () => {
     if (!selectedCandidate) return;
+    const trimmedName = fullName.trim().replace(/\s+/g, ' ');
+    if (trimmedName.length < 3) {
+      playSoftError();
+      setVoteError('Informe seu nome completo (mínimo de 3 caracteres).');
+      return;
+    }
+
     setSubmittingVote(true);
     setVoteError(null);
     try {
       const res = await fetch('/api/vote', {
         method: 'POST',
+        credentials: 'same-origin',
         headers: {
           'Content-Type': 'application/json',
           'X-Requested-With': 'bofete-vote',
         },
         body: JSON.stringify({
-          fullName,
+          fullName: trimmedName,
           whatsapp,
           candidateId: selectedCandidate.id,
         }),
       });
-      const data = (await res.json()) as {
+      const rawText = await res.text();
+      let data: {
         ok?: boolean;
         tally?: Tally | null;
         myVote?: MyVoteSummary;
         error?: string;
-      };
+      } = {};
+      try {
+        data = rawText ? (JSON.parse(rawText) as typeof data) : {};
+      } catch {
+        data = {};
+      }
+
       if (!res.ok || !data.ok || !data.myVote) {
         playSoftError();
-        setVoteError(data.error || 'Não foi possível registrar seu voto.');
+        setVoteError(data.error || 'Não foi possível registrar seu voto. Tente novamente.');
+        if (res.status === 409) {
+          void fetchState();
+        }
         return;
       }
       playVoteConfirm();
@@ -728,11 +754,20 @@ export default function App() {
         candidate={selectedCandidate}
         fullName={fullName}
         whatsapp={whatsapp}
-        onFullNameChange={setFullName}
-        onWhatsappChange={setWhatsapp}
+        onFullNameChange={(val) => {
+          setFullName(val);
+          if (voteError) setVoteError(null);
+        }}
+        onWhatsappChange={(val) => {
+          setWhatsapp(val);
+          if (voteError) setVoteError(null);
+        }}
         onConfirm={handleConfirmVote}
         onClose={() => {
-          if (!submittingVote) setSelectedCandidate(null);
+          if (!submittingVote) {
+            setVoteError(null);
+            setSelectedCandidate(null);
+          }
         }}
         submitting={submittingVote}
         errorMessage={voteError}

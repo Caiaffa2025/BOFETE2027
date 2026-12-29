@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, type FormEvent } from 'react';
 import { Loader2, X } from 'lucide-react';
 import type { Candidate } from '../types';
 import { formatWhatsAppInput } from '../utils/normalize';
@@ -37,7 +37,15 @@ export function VoteModal({
 
   if (!candidate) return null;
 
-  const nameValid = fullName.trim().length >= 3;
+  const trimmedLen = fullName.trim().length;
+  const nameValid = trimmedLen >= 3;
+
+  const handleSubmit = (e: FormEvent) => {
+    e.preventDefault();
+    if (!submitting) {
+      void onConfirm();
+    }
+  };
 
   return (
     <div
@@ -49,7 +57,11 @@ export function VoteModal({
         if (e.target === e.currentTarget && !submitting) onClose();
       }}
     >
-      <div className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl border border-[#243B2E] bg-[#0B1710] p-6 shadow-2xl">
+      <form
+        onSubmit={handleSubmit}
+        noValidate
+        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl border border-[#243B2E] bg-[#0B1710] p-6 shadow-2xl"
+      >
         <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-[#243B2E] sm:hidden" />
 
         <div className="flex items-start justify-between gap-4">
@@ -83,12 +95,18 @@ export function VoteModal({
               id="modal-fullname"
               type="text"
               autoComplete="name"
+              autoFocus
               maxLength={100}
               value={fullName}
               onChange={(e) => onFullNameChange(e.target.value)}
               placeholder="Ex: João Carlos Silva"
               className="w-full min-h-[48px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-sm text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25"
             />
+            {fullName.length > 0 && !nameValid ? (
+              <p className="mt-1.5 text-xs text-amber-300">
+                Digite pelo menos 3 caracteres no seu nome completo.
+              </p>
+            ) : null}
           </div>
 
           <div>
@@ -129,9 +147,8 @@ export function VoteModal({
             Cancelar
           </button>
           <button
-            type="button"
-            onClick={onConfirm}
-            disabled={!nameValid || submitting}
+            type="submit"
+            disabled={submitting}
             className="min-h-[48px] rounded-xl bg-[#F2B705] px-4 text-sm font-bold text-[#06110A] hover:bg-[#FFD147] active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-45 disabled:hover:bg-[#F2B705]"
           >
             {submitting ? (
@@ -144,7 +161,7 @@ export function VoteModal({
             )}
           </button>
         </div>
-      </div>
+      </form>
     </div>
   );
 }
