@@ -1,0 +1,353 @@
+{
+  "entities": {
+    "ElectionConfig": {
+      "title": "ElectionConfig",
+      "description": "Configurações globais da votação BOFETE 2027.",
+      "type": "object",
+      "properties": {
+        "electionId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "subtitle": {
+          "type": "string",
+          "maxLength": 200
+        },
+        "status": {
+          "type": "string",
+          "enum": ["open", "closed"]
+        },
+        "hideResultsUntilClosed": {
+          "type": "boolean"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedBy": {
+          "type": "string",
+          "maxLength": 160
+        }
+      },
+      "required": [
+        "electionId",
+        "title",
+        "subtitle",
+        "status",
+        "hideResultsUntilClosed",
+        "round",
+        "updatedAt",
+        "updatedBy"
+      ]
+    },
+    "Candidate": {
+      "title": "Candidate",
+      "description": "Candidato oficial ao título de Churrasqueiro Oficial de Bofete 2027.",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "maxLength": 40,
+          "pattern": "^[a-z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "specialty": {
+          "type": "string",
+          "maxLength": 120
+        },
+        "order": {
+          "type": "integer"
+        },
+        "active": {
+          "type": "boolean"
+        }
+      },
+      "required": ["id", "name", "specialty", "order", "active"]
+    },
+    "Vote": {
+      "title": "Vote",
+      "description": "Registro único e imutável do voto de um participante verificado em uma rodada.",
+      "type": "object",
+      "properties": {
+        "round": {
+          "type": "integer"
+        },
+        "electionId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "candidateId": {
+          "type": "string",
+          "enum": ["sidao", "gabriel", "thiago", "cesar", "matheus"]
+        },
+        "candidateName": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "nameHash": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "round",
+        "electionId",
+        "candidateId",
+        "candidateName",
+        "ownerUid",
+        "nameHash",
+        "createdAt"
+      ]
+    },
+    "Participant": {
+      "title": "Participant",
+      "description": "Dados pessoais privados do eleitor (PII isolado, visível apenas ao próprio eleitor e administradores).",
+      "type": "object",
+      "properties": {
+        "round": {
+          "type": "integer"
+        },
+        "electionId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "fullName": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 100
+        },
+        "normalizedName": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 100
+        },
+        "nameHash": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$"
+        },
+        "whatsapp": {
+          "type": "string",
+          "maxLength": 24
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "candidateId": {
+          "type": "string",
+          "enum": ["sidao", "gabriel", "thiago", "cesar", "matheus"]
+        },
+        "candidateName": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "votedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "round",
+        "electionId",
+        "ownerUid",
+        "fullName",
+        "normalizedName",
+        "nameHash",
+        "whatsapp",
+        "email",
+        "candidateId",
+        "candidateName",
+        "votedAt"
+      ]
+    },
+    "NameLock": {
+      "title": "NameLock",
+      "description": "Bloqueio único por hash do nome normalizado para impedir duplicidades por maiúsculas, minúsculas ou espaços.",
+      "type": "object",
+      "properties": {
+        "round": {
+          "type": "integer"
+        },
+        "nameHash": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["round", "nameHash", "ownerUid", "createdAt"]
+    },
+    "Tally": {
+      "title": "Tally",
+      "description": "Apuração agregada em tempo real por candidato (sem dados pessoais).",
+      "type": "object",
+      "properties": {
+        "electionId": {
+          "type": "string",
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "totalVotes": {
+          "type": "integer"
+        },
+        "counts": {
+          "type": "object",
+          "description": "Contagem inteira não negativa para cada candidato oficial."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["electionId", "round", "totalVotes", "counts", "updatedAt"]
+    },
+    "Admin": {
+      "title": "Admin",
+      "description": "Registro de administradores autorizados do painel de controle.",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "name": {
+          "type": "string",
+          "maxLength": 100
+        },
+        "addedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["uid", "email", "name", "addedAt"]
+    },
+    "AuditLog": {
+      "title": "AuditLog",
+      "description": "Histórico imutável de ações administrativas.",
+      "type": "object",
+      "properties": {
+        "action": {
+          "type": "string",
+          "enum": [
+            "init_election",
+            "open_voting",
+            "close_voting",
+            "toggle_visibility",
+            "reset_voting",
+            "add_admin"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "maxLength": 300
+        },
+        "adminEmail": {
+          "type": "string",
+          "maxLength": 160
+        },
+        "adminUid": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "round": {
+          "type": "integer"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "action",
+        "description",
+        "adminEmail",
+        "adminUid",
+        "round",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/config/{configId}": {
+      "schema": { "$ref": "#/entities/ElectionConfig" },
+      "description": "Configuração ativa da eleição (documento /config/election)."
+    },
+    "/candidates/{candidateId}": {
+      "schema": { "$ref": "#/entities/Candidate" },
+      "description": "Os 5 candidatos oficiais da eleição."
+    },
+    "/votes/{voteId}": {
+      "schema": { "$ref": "#/entities/Vote" },
+      "description": "Voto único por rodada e UID ({round}_{uid})."
+    },
+    "/participants/{participantId}": {
+      "schema": { "$ref": "#/entities/Participant" },
+      "description": "Dados privados dos participantes por rodada e UID ({round}_{uid})."
+    },
+    "/nameLocks/{lockId}": {
+      "schema": { "$ref": "#/entities/NameLock" },
+      "description": "Bloqueio único de nome normalizado por rodada ({round}_{nameHash})."
+    },
+    "/tallies/{electionId}": {
+      "schema": { "$ref": "#/entities/Tally" },
+      "description": "Totais agregados em tempo real por candidato (/tallies/bofete-2027)."
+    },
+    "/admins/{adminUid}": {
+      "schema": { "$ref": "#/entities/Admin" },
+      "description": "Administradores autorizados."
+    },
+    "/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLog" },
+      "description": "Histórico imutável de alterações administrativas."
+    }
+  }
+}

@@ -1,0 +1,356 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // -------------------------------------------------------------------------
+    // Global Safety Net (Default Deny)
+    // -------------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Reusable Hardened Helpers
+    // -------------------------------------------------------------------------
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 160 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isAdmin() {
+      return isVerifiedUser() && (
+        request.auth.token.email == 'scaiaffa2014@gmail.com' ||
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isValidCandidateId(cid) {
+      return cid in ['sidao', 'gabriel', 'thiago', 'cesar', 'matheus'];
+    }
+
+    function isValidHash(h) {
+      return h is string && h.size() >= 32 && h.size() <= 64 && h.matches('^[a-f0-9]+$');
+    }
+
+    function isValidNonNegInt(n) {
+      return n is int && n >= 0 && n <= 1000000;
+    }
+
+    function electionExists() {
+      return exists(/databases/$(database)/documents/config/election);
+    }
+
+    function electionData() {
+      return get(/databases/$(database)/documents/config/election).data;
+    }
+
+    function isElectionOpen() {
+      return electionExists() && electionData().status == 'open';
+    }
+
+    function canPublicReadResults() {
+      return electionExists() && (
+        electionData().status == 'closed' ||
+        electionData().hideResultsUntilClosed == false
+      );
+    }
+
+    // -------------------------------------------------------------------------
+    // Validation Blueprints (Anti-Update-Gap & Strict Keys)
+    // -------------------------------------------------------------------------
+    function isValidConfig(data) {
+      return data.keys().hasAll([
+          'electionId', 'title', 'subtitle', 'status',
+          'hideResultsUntilClosed', 'round', 'updatedAt', 'updatedBy'
+        ])
+        && data.keys().hasOnly([
+          'electionId', 'title', 'subtitle', 'status',
+          'hideResultsUntilClosed', 'round', 'updatedAt', 'updatedBy'
+        ])
+        && data.electionId is string && data.electionId == 'bofete-2027'
+        && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
+        && data.subtitle is string && data.subtitle.size() >= 3 && data.subtitle.size() <= 200
+        && data.status in ['open', 'closed']
+        && data.hideResultsUntilClosed is bool
+        && data.round is int && data.round >= 1 && data.round <= 10000
+        && data.updatedAt == request.time
+        && data.updatedBy is string && data.updatedBy.size() >= 3 && data.updatedBy.size() <= 160;
+    }
+
+    function isValidCandidate(data) {
+      return data.keys().hasAll(['id', 'name', 'specialty', 'order', 'active'])
+        && data.keys().hasOnly(['id', 'name', 'specialty', 'order', 'active'])
+        && isValidCandidateId(data.id)
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 60
+        && data.specialty is string && data.specialty.size() >= 2 && data.specialty.size() <= 120
+        && data.order is int && data.order >= 1 && data.order <= 20
+        && data.active is bool;
+    }
+
+    function isValidCountsMap(counts) {
+      return counts is map
+        && counts.keys().hasAll(['sidao', 'gabriel', 'thiago', 'cesar', 'matheus'])
+        && counts.keys().hasOnly(['sidao', 'gabriel', 'thiago', 'cesar', 'matheus'])
+        && isValidNonNegInt(counts.sidao)
+        && isValidNonNegInt(counts.gabriel)
+        && isValidNonNegInt(counts.thiago)
+        && isValidNonNegInt(counts.cesar)
+        && isValidNonNegInt(counts.matheus);
+    }
+
+    function isValidTally(data) {
+      return data.keys().hasAll(['electionId', 'round', 'totalVotes', 'counts', 'updatedAt'])
+        && data.keys().hasOnly(['electionId', 'round', 'totalVotes', 'counts', 'updatedAt'])
+        && data.electionId is string && data.electionId == 'bofete-2027'
+        && data.round is int && data.round >= 1 && data.round <= 10000
+        && isValidNonNegInt(data.totalVotes)
+        && isValidCountsMap(data.counts)
+        && data.updatedAt == request.time;
+    }
+
+    function isValidVote(data) {
+      return data.keys().hasAll([
+          'round', 'electionId', 'candidateId', 'candidateName',
+          'ownerUid', 'nameHash', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'round', 'electionId', 'candidateId', 'candidateName',
+          'ownerUid', 'nameHash', 'createdAt'
+        ])
+        && data.round is int && data.round >= 1 && data.round <= 10000
+        && data.electionId is string && data.electionId == 'bofete-2027'
+        && isValidCandidateId(data.candidateId)
+        && data.candidateName is string && data.candidateName.size() >= 2 && data.candidateName.size() <= 60
+        && data.ownerUid is string && data.ownerUid == request.auth.uid
+        && isValidHash(data.nameHash)
+        && data.createdAt == request.time;
+    }
+
+    function isValidParticipant(data) {
+      return data.keys().hasAll([
+          'round', 'electionId', 'ownerUid', 'fullName', 'normalizedName',
+          'nameHash', 'whatsapp', 'email', 'candidateId', 'candidateName', 'votedAt'
+        ])
+        && data.keys().hasOnly([
+          'round', 'electionId', 'ownerUid', 'fullName', 'normalizedName',
+          'nameHash', 'whatsapp', 'email', 'candidateId', 'candidateName', 'votedAt'
+        ])
+        && data.round is int && data.round >= 1 && data.round <= 10000
+        && data.electionId is string && data.electionId == 'bofete-2027'
+        && data.ownerUid is string && data.ownerUid == request.auth.uid
+        && data.fullName is string && data.fullName.size() >= 3 && data.fullName.size() <= 100
+        && data.normalizedName is string && data.normalizedName.size() >= 3 && data.normalizedName.size() <= 100
+        && isValidHash(data.nameHash)
+        && data.whatsapp is string && data.whatsapp.size() <= 24
+        && data.email is string && data.email.size() <= 160
+        && data.email == (request.auth.token.email is string ? request.auth.token.email : '')
+        && isValidCandidateId(data.candidateId)
+        && data.candidateName is string && data.candidateName.size() >= 2 && data.candidateName.size() <= 60
+        && data.votedAt == request.time;
+    }
+
+    function isValidNameLock(data) {
+      return data.keys().hasAll(['round', 'nameHash', 'ownerUid', 'createdAt'])
+        && data.keys().hasOnly(['round', 'nameHash', 'ownerUid', 'createdAt'])
+        && data.round is int && data.round >= 1 && data.round <= 10000
+        && isValidHash(data.nameHash)
+        && data.ownerUid is string && data.ownerUid == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    function isValidAdmin(data) {
+      return data.keys().hasAll(['uid', 'email', 'name', 'addedAt'])
+        && data.keys().hasOnly(['uid', 'email', 'name', 'addedAt'])
+        && isValidId(data.uid)
+        && data.email is string && data.email.size() >= 5 && data.email.size() <= 160
+        && data.name is string && data.name.size() >= 2 && data.name.size() <= 100
+        && data.addedAt == request.time;
+    }
+
+    function isValidAuditLog(data) {
+      return data.keys().hasAll(['action', 'description', 'adminEmail', 'adminUid', 'round', 'createdAt'])
+        && data.keys().hasOnly(['action', 'description', 'adminEmail', 'adminUid', 'round', 'createdAt'])
+        && data.action in [
+          'init_election', 'open_voting', 'close_voting',
+          'toggle_visibility', 'reset_voting', 'add_admin'
+        ]
+        && data.description is string && data.description.size() >= 3 && data.description.size() <= 300
+        && data.adminEmail is string && data.adminEmail.size() >= 3 && data.adminEmail.size() <= 160
+        && data.adminEmail == request.auth.token.email
+        && data.adminUid is string && data.adminUid == request.auth.uid
+        && data.round is int && data.round >= 1 && data.round <= 10000
+        && data.createdAt == request.time;
+    }
+
+    function isValidVoterTallyIncrement(oldData, newData) {
+      let voteId = string(oldData.round) + '_' + request.auth.uid;
+      let votePath = /databases/$(database)/documents/votes/$(voteId);
+      let votedId = getAfter(votePath).data.candidateId;
+      return isElectionOpen()
+        && newData.diff(oldData).affectedKeys().hasOnly(['totalVotes', 'counts', 'updatedAt'])
+        && newData.round == oldData.round
+        && newData.totalVotes == oldData.totalVotes + 1
+        && !exists(votePath)
+        && existsAfter(votePath)
+        && newData.counts.diff(oldData.counts).affectedKeys().hasOnly([votedId])
+        && newData.counts[votedId] == oldData.counts[votedId] + 1;
+    }
+
+    // -------------------------------------------------------------------------
+    // Election Config
+    // -------------------------------------------------------------------------
+    match /config/{configId} {
+      allow get: if isValidId(configId) && configId == 'election';
+      allow list: if false;
+      allow create: if isAdmin() && isValidId(configId) && configId == 'election' && isValidConfig(incoming());
+      allow update: if isAdmin()
+        && isValidId(configId)
+        && configId == 'election'
+        && isValidConfig(incoming())
+        && incoming().electionId == existing().electionId
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'title', 'subtitle', 'status', 'hideResultsUntilClosed',
+          'round', 'updatedAt', 'updatedBy'
+        ]);
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Candidates
+    // -------------------------------------------------------------------------
+    match /candidates/{candidateId} {
+      allow get: if isValidId(candidateId);
+      allow list: if true;
+      allow create: if isAdmin() && isValidId(candidateId) && isValidCandidate(incoming()) && incoming().id == candidateId;
+      allow update: if isAdmin()
+        && isValidId(candidateId)
+        && isValidCandidate(incoming())
+        && incoming().id == existing().id
+        && incoming().diff(existing()).affectedKeys().hasOnly(['name', 'specialty', 'order', 'active']);
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Tallies (Public Aggregate Results — Respects Hide Until Closed)
+    // -------------------------------------------------------------------------
+    match /tallies/{electionId} {
+      allow get: if isValidId(electionId) && electionId == 'bofete-2027' && (canPublicReadResults() || isAdmin());
+      allow list: if isAdmin();
+      allow create: if isAdmin()
+        && isValidId(electionId)
+        && electionId == 'bofete-2027'
+        && isValidTally(incoming())
+        && incoming().totalVotes == 0
+        && incoming().counts.sidao == 0
+        && incoming().counts.gabriel == 0
+        && incoming().counts.thiago == 0
+        && incoming().counts.cesar == 0
+        && incoming().counts.matheus == 0;
+      allow update: if isVerifiedUser()
+        && isValidId(electionId)
+        && electionId == 'bofete-2027'
+        && isValidTally(incoming())
+        && (
+          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['round', 'totalVotes', 'counts', 'updatedAt']))
+          || isValidVoterTallyIncrement(existing(), incoming())
+        );
+      allow delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Votes (Immutable, One per Verified UID per Round)
+    // -------------------------------------------------------------------------
+    match /votes/{voteId} {
+      allow get: if isVerifiedUser() && isValidId(voteId) && (
+        isAdmin() || voteId.matches('^[0-9]+_' + request.auth.uid + '$')
+      );
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(voteId)
+        && isValidVote(incoming())
+        && voteId == string(incoming().round) + '_' + request.auth.uid
+        && isElectionOpen()
+        && incoming().round == electionData().round
+        && exists(/databases/$(database)/documents/candidates/$(incoming().candidateId))
+        && existsAfter(/databases/$(database)/documents/participants/$(voteId))
+        && existsAfter(/databases/$(database)/documents/nameLocks/$(string(incoming().round) + '_' + incoming().nameHash))
+        && existsAfter(/databases/$(database)/documents/tallies/bofete-2027)
+        && getAfter(/databases/$(database)/documents/tallies/bofete-2027).data.totalVotes
+           == get(/databases/$(database)/documents/tallies/bofete-2027).data.totalVotes + 1;
+      allow update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Participants (PII-Isolated: Owner or Admin Only)
+    // -------------------------------------------------------------------------
+    match /participants/{participantId} {
+      allow get: if isVerifiedUser() && isValidId(participantId) && (
+        isAdmin() || participantId.matches('^[0-9]+_' + request.auth.uid + '$')
+      );
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(participantId)
+        && isValidParticipant(incoming())
+        && participantId == string(incoming().round) + '_' + request.auth.uid
+        && isElectionOpen()
+        && incoming().round == electionData().round
+        && existsAfter(/databases/$(database)/documents/votes/$(participantId))
+        && getAfter(/databases/$(database)/documents/votes/$(participantId)).data.candidateId == incoming().candidateId
+        && getAfter(/databases/$(database)/documents/votes/$(participantId)).data.nameHash == incoming().nameHash;
+      allow update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Name Locks (Duplicate Normalized Name Prevention per Round)
+    // -------------------------------------------------------------------------
+    match /nameLocks/{lockId} {
+      allow get: if isAdmin() || (isVerifiedUser() && isValidId(lockId) && resource != null && existing().ownerUid == request.auth.uid);
+      allow list: if isAdmin();
+      allow create: if isVerifiedUser()
+        && isValidId(lockId)
+        && isValidNameLock(incoming())
+        && lockId == string(incoming().round) + '_' + incoming().nameHash
+        && isElectionOpen()
+        && incoming().round == electionData().round
+        && existsAfter(/databases/$(database)/documents/votes/$(string(incoming().round) + '_' + request.auth.uid))
+        && getAfter(/databases/$(database)/documents/votes/$(string(incoming().round) + '_' + request.auth.uid)).data.nameHash == incoming().nameHash;
+      allow update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Admins
+    // -------------------------------------------------------------------------
+    match /admins/{adminUid} {
+      allow get: if isVerifiedUser() && isValidId(adminUid) && (isAdmin() || request.auth.uid == adminUid);
+      allow list: if isAdmin();
+      allow create: if isAdmin() && isValidId(adminUid) && isValidAdmin(incoming()) && incoming().uid == adminUid;
+      allow update: if false;
+      allow delete: if isAdmin() && isValidId(adminUid) && adminUid != request.auth.uid;
+    }
+
+    // -------------------------------------------------------------------------
+    // Audit Logs (Immutable Admin History)
+    // -------------------------------------------------------------------------
+    match /auditLogs/{logId} {
+      allow get, list: if isAdmin();
+      allow create: if isAdmin() && isValidId(logId) && isValidAuditLog(incoming());
+      allow update, delete: if false;
+    }
+  }
+}

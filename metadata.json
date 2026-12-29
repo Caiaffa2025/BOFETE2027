@@ -1,0 +1,6 @@
+{
+  "name": "BOFETE 2027 — Churrasqueiro Oficial",
+  "description": "Plataforma oficial de votação em tempo real do grupo BOFETE 2027 para escolher o Churrasqueiro Oficial entre Sidão, Gabriel, Thiago, Cesar e Matheus.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
