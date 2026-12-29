@@ -40,6 +40,10 @@ service cloud.firestore {
       );
     }
 
+    function isValidVoterId(vid) {
+      return vid is string && vid.size() == 32 && vid.matches('^[a-f0-9]+$');
+    }
+
     function isValidCandidateId(cid) {
       return cid in ['sidao', 'gabriel', 'thiago', 'cesar', 'matheus'];
     }
@@ -48,16 +52,32 @@ service cloud.firestore {
       return h is string && h.size() >= 32 && h.size() <= 64 && h.matches('^[a-f0-9]+$');
     }
 
+    function isValidSha256(h) {
+      return h is string && h.size() == 64 && h.matches('^[a-f0-9]+$');
+    }
+
     function isValidNonNegInt(n) {
       return n is int && n >= 0 && n <= 1000000;
     }
 
+    function electionPath() {
+      return /databases/$(database)/documents/config/election;
+    }
+
+    function adminAuthPath() {
+      return /databases/$(database)/documents/config/adminAuth;
+    }
+
+    function tallyPath() {
+      return /databases/$(database)/documents/tallies/bofete-2027;
+    }
+
     function electionExists() {
-      return exists(/databases/$(database)/documents/config/election);
+      return exists(electionPath());
     }
 
     function electionData() {
-      return get(/databases/$(database)/documents/config/election).data;
+      return get(electionPath()).data;
     }
 
     function isElectionOpen() {
@@ -71,8 +91,16 @@ service cloud.firestore {
       );
     }
 
+    // Verified atomically when the admin updates /config/adminAuth in the same batch
+    function isPasscodeAuthorizedBatch() {
+      return exists(adminAuthPath())
+        && existsAfter(adminAuthPath())
+        && getAfter(adminAuthPath()).data.lastActionAt == request.time
+        && getAfter(adminAuthPath()).data.lastProofHash == get(adminAuthPath()).data.passcodeHash;
+    }
+
     // -------------------------------------------------------------------------
-    // Validation Blueprints (Anti-Update-Gap & Strict Keys)
+    // Validation Blueprints (Strict Keys & Boundary Limits)
     // -------------------------------------------------------------------------
     function isValidConfig(data) {
       return data.keys().hasAll([
@@ -81,7 +109,8 @@ service cloud.firestore {
         ])
         && data.keys().hasOnly([
           'electionId', 'title', 'subtitle', 'status',
-          'hideResultsUntilClosed', 'round', 'updatedAt', 'updatedBy'
+          'hideResultsUntilClosed', 'round', 'adminConfigured',
+          'updatedAt', 'updatedBy'
         ])
         && data.electionId is string && data.electionId == 'bofete-2027'
         && data.title is string && data.title.size() >= 3 && data.title.size() <= 120
@@ -89,8 +118,18 @@ service cloud.firestore {
         && data.status in ['open', 'closed']
         && data.hideResultsUntilClosed is bool
         && data.round is int && data.round >= 1 && data.round <= 10000
+        && (!('adminConfigured' in data) || data.adminConfigured is bool)
         && data.updatedAt == request.time
         && data.updatedBy is string && data.updatedBy.size() >= 3 && data.updatedBy.size() <= 160;
+    }
+
+    function isValidAdminAuth(data) {
+      return data.keys().hasAll(['passcodeHash', 'lastProofHash', 'configuredAt', 'lastActionAt'])
+        && data.keys().hasOnly(['passcodeHash', 'lastProofHash', 'configuredAt', 'lastActionAt'])
+        && isValidSha256(data.passcodeHash)
+        && isValidSha256(data.lastProofHash)
+        && data.configuredAt is timestamp
+        && data.lastActionAt == request.time;
     }
 
     function isValidCandidate(data) {
@@ -115,11 +154,18 @@ service cloud.firestore {
     }
 
     function isValidTally(data) {
-      return data.keys().hasAll(['electionId', 'round', 'totalVotes', 'counts', 'updatedAt'])
-        && data.keys().hasOnly(['electionId', 'round', 'totalVotes', 'counts', 'updatedAt'])
+      return data.keys().hasAll([
+          'electionId', 'round', 'totalVotes', 'counts', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'electionId', 'round', 'totalVotes', 'allRoundsVotes',
+          'lastVoteId', 'counts', 'updatedAt'
+        ])
         && data.electionId is string && data.electionId == 'bofete-2027'
         && data.round is int && data.round >= 1 && data.round <= 10000
         && isValidNonNegInt(data.totalVotes)
+        && (!('allRoundsVotes' in data) || isValidNonNegInt(data.allRoundsVotes))
+        && (!('lastVoteId' in data) || (data.lastVoteId is string && data.lastVoteId.size() <= 64))
         && isValidCountsMap(data.counts)
         && data.updatedAt == request.time;
     }
@@ -137,7 +183,7 @@ service cloud.firestore {
         && data.electionId is string && data.electionId == 'bofete-2027'
         && isValidCandidateId(data.candidateId)
         && data.candidateName is string && data.candidateName.size() >= 2 && data.candidateName.size() <= 60
-        && data.ownerUid is string && data.ownerUid == request.auth.uid
+        && isValidVoterId(data.ownerUid)
         && isValidHash(data.nameHash)
         && data.createdAt == request.time;
     }
@@ -153,13 +199,13 @@ service cloud.firestore {
         ])
         && data.round is int && data.round >= 1 && data.round <= 10000
         && data.electionId is string && data.electionId == 'bofete-2027'
-        && data.ownerUid is string && data.ownerUid == request.auth.uid
+        && isValidVoterId(data.ownerUid)
         && data.fullName is string && data.fullName.size() >= 3 && data.fullName.size() <= 100
         && data.normalizedName is string && data.normalizedName.size() >= 3 && data.normalizedName.size() <= 100
         && isValidHash(data.nameHash)
         && data.whatsapp is string && data.whatsapp.size() <= 24
         && data.email is string && data.email.size() <= 160
-        && data.email == (request.auth.token.email is string ? request.auth.token.email : '')
+        && data.email == ''
         && isValidCandidateId(data.candidateId)
         && data.candidateName is string && data.candidateName.size() >= 2 && data.candidateName.size() <= 60
         && data.votedAt == request.time;
@@ -170,7 +216,16 @@ service cloud.firestore {
         && data.keys().hasOnly(['round', 'nameHash', 'ownerUid', 'createdAt'])
         && data.round is int && data.round >= 1 && data.round <= 10000
         && isValidHash(data.nameHash)
-        && data.ownerUid is string && data.ownerUid == request.auth.uid
+        && isValidVoterId(data.ownerUid)
+        && data.createdAt == request.time;
+    }
+
+    function isValidPhoneLock(data) {
+      return data.keys().hasAll(['round', 'phoneHash', 'ownerUid', 'createdAt'])
+        && data.keys().hasOnly(['round', 'phoneHash', 'ownerUid', 'createdAt'])
+        && data.round is int && data.round >= 1 && data.round <= 10000
+        && isValidHash(data.phoneHash)
+        && isValidVoterId(data.ownerUid)
         && data.createdAt == request.time;
     }
 
@@ -192,20 +247,24 @@ service cloud.firestore {
         ]
         && data.description is string && data.description.size() >= 3 && data.description.size() <= 300
         && data.adminEmail is string && data.adminEmail.size() >= 3 && data.adminEmail.size() <= 160
-        && data.adminEmail == request.auth.token.email
-        && data.adminUid is string && data.adminUid == request.auth.uid
+        && data.adminUid is string && data.adminUid.size() >= 3 && data.adminUid.size() <= 128
         && data.round is int && data.round >= 1 && data.round <= 10000
         && data.createdAt == request.time;
     }
 
     function isValidVoterTallyIncrement(oldData, newData) {
-      let voteId = string(oldData.round) + '_' + request.auth.uid;
+      let voteId = newData.lastVoteId;
       let votePath = /databases/$(database)/documents/votes/$(voteId);
       let votedId = getAfter(votePath).data.candidateId;
+      let prevAll = ('allRoundsVotes' in oldData) ? oldData.allRoundsVotes : oldData.totalVotes;
       return isElectionOpen()
-        && newData.diff(oldData).affectedKeys().hasOnly(['totalVotes', 'counts', 'updatedAt'])
+        && ('lastVoteId' in newData)
+        && voteId is string
+        && voteId.matches('^' + string(oldData.round) + '_[a-f0-9]{32}$')
+        && newData.diff(oldData).affectedKeys().hasOnly(['totalVotes', 'allRoundsVotes', 'lastVoteId', 'counts', 'updatedAt'])
         && newData.round == oldData.round
         && newData.totalVotes == oldData.totalVotes + 1
+        && (!newData.diff(oldData).affectedKeys().hasAny(['allRoundsVotes']) || newData.allRoundsVotes == prevAll + 1)
         && !exists(votePath)
         && existsAfter(votePath)
         && newData.counts.diff(oldData.counts).affectedKeys().hasOnly([votedId])
@@ -213,21 +272,58 @@ service cloud.firestore {
     }
 
     // -------------------------------------------------------------------------
-    // Election Config
+    // Election Config & Private Admin Passcode Hash
     // -------------------------------------------------------------------------
-    match /config/{configId} {
-      allow get: if isValidId(configId) && configId == 'election';
+    match /config/election {
+      allow get: if true;
       allow list: if false;
-      allow create: if isAdmin() && isValidId(configId) && configId == 'election' && isValidConfig(incoming());
-      allow update: if isAdmin()
-        && isValidId(configId)
-        && configId == 'election'
-        && isValidConfig(incoming())
+      allow create: if isValidConfig(incoming()) && (
+        isAdmin() ||
+        (
+          incoming().status == 'open'
+          && incoming().hideResultsUntilClosed == false
+          && incoming().round == 1
+          && incoming().adminConfigured == false
+          && incoming().updatedBy == 'Sistema'
+          && existsAfter(tallyPath())
+          && getAfter(tallyPath()).data.totalVotes == 0
+        )
+      );
+      allow update: if isValidConfig(incoming())
         && incoming().electionId == existing().electionId
-        && incoming().diff(existing()).affectedKeys().hasOnly([
-          'title', 'subtitle', 'status', 'hideResultsUntilClosed',
-          'round', 'updatedAt', 'updatedBy'
-        ]);
+        && (
+          (
+            (!('adminConfigured' in existing()) || existing().adminConfigured == false)
+            && incoming().adminConfigured == true
+            && incoming().diff(existing()).affectedKeys().hasOnly(['adminConfigured', 'updatedAt'])
+            && !exists(adminAuthPath())
+            && existsAfter(adminAuthPath())
+          )
+          ||
+          (
+            (isAdmin() || isPasscodeAuthorizedBatch())
+            && incoming().diff(existing()).affectedKeys().hasOnly([
+              'title', 'subtitle', 'status', 'hideResultsUntilClosed',
+              'round', 'adminConfigured', 'updatedAt', 'updatedBy'
+            ])
+          )
+        );
+      allow delete: if false;
+    }
+
+    // Private passcode hash: NEVER readable publicly or via list queries
+    match /config/adminAuth {
+      allow get, list: if false;
+      allow create: if isValidAdminAuth(incoming())
+        && incoming().lastProofHash == incoming().passcodeHash
+        && incoming().configuredAt == request.time
+        && existsAfter(electionPath())
+        && getAfter(electionPath()).data.adminConfigured == true;
+      allow update: if isValidAdminAuth(incoming())
+        && incoming().passcodeHash == existing().passcodeHash
+        && incoming().configuredAt == existing().configuredAt
+        && incoming().lastProofHash == existing().passcodeHash
+        && incoming().diff(existing()).affectedKeys().hasOnly(['lastProofHash', 'lastActionAt']);
       allow delete: if false;
     }
 
@@ -237,8 +333,11 @@ service cloud.firestore {
     match /candidates/{candidateId} {
       allow get: if isValidId(candidateId);
       allow list: if true;
-      allow create: if isAdmin() && isValidId(candidateId) && isValidCandidate(incoming()) && incoming().id == candidateId;
-      allow update: if isAdmin()
+      allow create: if isValidId(candidateId)
+        && isValidCandidate(incoming())
+        && incoming().id == candidateId
+        && (isAdmin() || !exists(electionPath()));
+      allow update: if (isAdmin() || isPasscodeAuthorizedBatch())
         && isValidId(candidateId)
         && isValidCandidate(incoming())
         && incoming().id == existing().id
@@ -252,62 +351,72 @@ service cloud.firestore {
     match /tallies/{electionId} {
       allow get: if isValidId(electionId) && electionId == 'bofete-2027' && (canPublicReadResults() || isAdmin());
       allow list: if isAdmin();
-      allow create: if isAdmin()
-        && isValidId(electionId)
+      allow create: if isValidId(electionId)
         && electionId == 'bofete-2027'
         && isValidTally(incoming())
+        && incoming().round == 1
         && incoming().totalVotes == 0
+        && incoming().allRoundsVotes == 0
+        && incoming().lastVoteId == ''
         && incoming().counts.sidao == 0
         && incoming().counts.gabriel == 0
         && incoming().counts.thiago == 0
         && incoming().counts.cesar == 0
         && incoming().counts.matheus == 0;
-      allow update: if isVerifiedUser()
-        && isValidId(electionId)
+      allow update: if isValidId(electionId)
         && electionId == 'bofete-2027'
         && isValidTally(incoming())
         && (
-          (isAdmin() && incoming().diff(existing()).affectedKeys().hasOnly(['round', 'totalVotes', 'counts', 'updatedAt']))
+          (
+            (isAdmin() || isPasscodeAuthorizedBatch())
+            && (
+              (!('allRoundsVotes' in existing()) && incoming().allRoundsVotes == existing().totalVotes) ||
+              ('allRoundsVotes' in existing() && incoming().allRoundsVotes == existing().allRoundsVotes)
+            )
+            && incoming().totalVotes == 0
+            && incoming().round == existing().round + 1
+            && incoming().counts.sidao == 0
+            && incoming().counts.gabriel == 0
+            && incoming().counts.thiago == 0
+            && incoming().counts.cesar == 0
+            && incoming().counts.matheus == 0
+            && incoming().diff(existing()).affectedKeys().hasOnly(['round', 'totalVotes', 'allRoundsVotes', 'lastVoteId', 'counts', 'updatedAt'])
+          )
           || isValidVoterTallyIncrement(existing(), incoming())
         );
       allow delete: if false;
     }
 
     // -------------------------------------------------------------------------
-    // Votes (Immutable, One per Verified UID per Round)
+    // Votes (Immutable, One per Device/Voter Key per Round)
     // -------------------------------------------------------------------------
     match /votes/{voteId} {
-      allow get: if isVerifiedUser() && isValidId(voteId) && (
-        isAdmin() || voteId.matches('^[0-9]+_' + request.auth.uid + '$')
+      allow get: if isValidId(voteId) && (
+        isAdmin() || voteId.matches('^[0-9]+_[a-f0-9]{32}$')
       );
       allow list: if isAdmin();
-      allow create: if isVerifiedUser()
-        && isValidId(voteId)
+      allow create: if isValidId(voteId)
         && isValidVote(incoming())
-        && voteId == string(incoming().round) + '_' + request.auth.uid
+        && voteId == string(incoming().round) + '_' + incoming().ownerUid
         && isElectionOpen()
         && incoming().round == electionData().round
         && exists(/databases/$(database)/documents/candidates/$(incoming().candidateId))
         && existsAfter(/databases/$(database)/documents/participants/$(voteId))
         && existsAfter(/databases/$(database)/documents/nameLocks/$(string(incoming().round) + '_' + incoming().nameHash))
-        && existsAfter(/databases/$(database)/documents/tallies/bofete-2027)
-        && getAfter(/databases/$(database)/documents/tallies/bofete-2027).data.totalVotes
-           == get(/databases/$(database)/documents/tallies/bofete-2027).data.totalVotes + 1;
+        && existsAfter(tallyPath())
+        && getAfter(tallyPath()).data.lastVoteId == voteId
+        && getAfter(tallyPath()).data.totalVotes == get(tallyPath()).data.totalVotes + 1;
       allow update, delete: if false;
     }
 
     // -------------------------------------------------------------------------
-    // Participants (PII-Isolated: Owner or Admin Only)
+    // Participants (PII-Isolated: Write-Only on Vote, Read Only by Verified Admin)
     // -------------------------------------------------------------------------
     match /participants/{participantId} {
-      allow get: if isVerifiedUser() && isValidId(participantId) && (
-        isAdmin() || participantId.matches('^[0-9]+_' + request.auth.uid + '$')
-      );
-      allow list: if isAdmin();
-      allow create: if isVerifiedUser()
-        && isValidId(participantId)
+      allow get, list: if isAdmin();
+      allow create: if isValidId(participantId)
         && isValidParticipant(incoming())
-        && participantId == string(incoming().round) + '_' + request.auth.uid
+        && participantId == string(incoming().round) + '_' + incoming().ownerUid
         && isElectionOpen()
         && incoming().round == electionData().round
         && existsAfter(/databases/$(database)/documents/votes/$(participantId))
@@ -320,16 +429,28 @@ service cloud.firestore {
     // Name Locks (Duplicate Normalized Name Prevention per Round)
     // -------------------------------------------------------------------------
     match /nameLocks/{lockId} {
-      allow get: if isAdmin() || (isVerifiedUser() && isValidId(lockId) && resource != null && existing().ownerUid == request.auth.uid);
-      allow list: if isAdmin();
-      allow create: if isVerifiedUser()
-        && isValidId(lockId)
+      allow get, list: if isAdmin();
+      allow create: if isValidId(lockId)
         && isValidNameLock(incoming())
         && lockId == string(incoming().round) + '_' + incoming().nameHash
         && isElectionOpen()
         && incoming().round == electionData().round
-        && existsAfter(/databases/$(database)/documents/votes/$(string(incoming().round) + '_' + request.auth.uid))
-        && getAfter(/databases/$(database)/documents/votes/$(string(incoming().round) + '_' + request.auth.uid)).data.nameHash == incoming().nameHash;
+        && existsAfter(/databases/$(database)/documents/votes/$(string(incoming().round) + '_' + incoming().ownerUid))
+        && getAfter(/databases/$(database)/documents/votes/$(string(incoming().round) + '_' + incoming().ownerUid)).data.nameHash == incoming().nameHash;
+      allow update, delete: if false;
+    }
+
+    // -------------------------------------------------------------------------
+    // Phone Locks (Duplicate WhatsApp Prevention per Round)
+    // -------------------------------------------------------------------------
+    match /phoneLocks/{lockId} {
+      allow get, list: if isAdmin();
+      allow create: if isValidId(lockId)
+        && isValidPhoneLock(incoming())
+        && lockId == string(incoming().round) + '_' + incoming().phoneHash
+        && isElectionOpen()
+        && incoming().round == electionData().round
+        && existsAfter(/databases/$(database)/documents/votes/$(string(incoming().round) + '_' + incoming().ownerUid));
       allow update, delete: if false;
     }
 
@@ -349,7 +470,9 @@ service cloud.firestore {
     // -------------------------------------------------------------------------
     match /auditLogs/{logId} {
       allow get, list: if isAdmin();
-      allow create: if isAdmin() && isValidId(logId) && isValidAuditLog(incoming());
+      allow create: if isValidId(logId)
+        && isValidAuditLog(incoming())
+        && (isAdmin() || isPasscodeAuthorizedBatch());
       allow update, delete: if false;
     }
   }

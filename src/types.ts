@@ -7,6 +7,7 @@ export interface ElectionConfig {
   status: 'open' | 'closed';
   hideResultsUntilClosed: boolean;
   round: number;
+  adminConfigured?: boolean;
   updatedAt?: { seconds: number; nanoseconds: number } | null;
   updatedBy: string;
 }
@@ -31,6 +32,8 @@ export interface Tally {
   electionId: 'bofete-2027';
   round: number;
   totalVotes: number;
+  allRoundsVotes?: number;
+  lastVoteId?: string;
   counts: TallyCounts;
   updatedAt?: { seconds: number; nanoseconds: number } | null;
 }

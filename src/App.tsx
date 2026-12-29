@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   BarChart3,
   CheckCircle2,
@@ -9,7 +9,10 @@ import {
   VolumeX,
   Vote,
 } from 'lucide-react';
-import type { Candidate, CandidateId, ElectionConfig, Tally } from './types';
+import { collection, doc, limit, onSnapshot, orderBy, query } from 'firebase/firestore';
+import { onAuthStateChanged, type User } from 'firebase/auth';
+import { auth, BOOTSTRAP_ADMIN_EMAIL, db, ELECTION_ID, testConnection } from './firebase';
+import type { Candidate, ElectionConfig, Tally } from './types';
 import {
   computeRanking,
   DEFAULT_CANDIDATES,
@@ -18,6 +21,12 @@ import {
   formatWhatsAppInput,
   getWhatsAppShareUrl,
 } from './utils/normalize';
+import {
+  checkDeviceVotedInRound,
+  ensureElectionInitialized,
+  submitPublicVote,
+  type MyVoteSummary,
+} from './services/electionService';
 import { BbqImage } from './components/BbqImage';
 import { VoteModal } from './components/VoteModal';
 import { OfficialResult } from './components/OfficialResult';
@@ -39,24 +48,19 @@ const FOGO_IMG = '/src/assets/images/fogo_churrasqueira_1798559872786.jpg';
 
 type ActiveTab = 'vote' | 'results' | 'admin';
 
-interface MyVoteSummary {
-  candidateId: CandidateId;
-  candidateName: string;
-  fullName: string;
-  round: number;
-  votedAt?: { seconds: number; nanoseconds: number } | null;
-}
-
 export default function App() {
   const [activeTab, setActiveTab] = useState<ActiveTab>('vote');
-  const [adminToken, setAdminToken] = useState<string | null>(null);
+  const [adminProof, setAdminProof] = useState<string | null>(null);
+  const [firebaseUser, setFirebaseUser] = useState<User | null>(null);
 
   const [config, setConfig] = useState<ElectionConfig | null>(null);
   const [candidates, setCandidates] = useState<Candidate[]>(DEFAULT_CANDIDATES);
   const [tally, setTally] = useState<Tally | null>({
-    electionId: 'bofete-2027',
+    electionId: ELECTION_ID,
     round: 1,
     totalVotes: 0,
+    allRoundsVotes: 0,
+    lastVoteId: '',
     counts: { ...EMPTY_COUNTS },
   });
 
@@ -67,9 +71,12 @@ export default function App() {
   const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
   const [submittingVote, setSubmittingVote] = useState(false);
   const [voteError, setVoteError] = useState<string | null>(null);
-  const [voteErrorReload, setVoteErrorReload] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
+
+  const isFirebaseOwner = Boolean(
+    firebaseUser?.emailVerified && firebaseUser.email === BOOTSTRAP_ADMIN_EMAIL,
+  );
 
   const toggleSound = () => {
     setSoundOn((prev) => {
@@ -87,87 +94,98 @@ export default function App() {
     setActiveTab(tab);
   };
 
-  const fetchState = useCallback(async (tokenOverride?: string | null) => {
-    try {
-      const headers: Record<string, string> = {};
-      const token = tokenOverride !== undefined ? tokenOverride : adminToken;
-      if (token) headers.Authorization = `Bearer ${token}`;
-      const res = await fetch('/api/state', { headers, credentials: 'same-origin' });
-      if (!res.ok) return;
-      const text = await res.text();
-      if (!text) return;
-      const data = JSON.parse(text) as {
-        config?: ElectionConfig;
-        candidates?: Candidate[];
-        tally?: Tally | null;
-        myVote?: MyVoteSummary | null;
-      };
-      if (data.config) setConfig(data.config);
-      if (Array.isArray(data.candidates) && data.candidates.length > 0) {
-        setCandidates(data.candidates);
-      }
-      if (data.tally !== undefined) setTally(data.tally);
-      if (data.myVote !== undefined) setMyVote(data.myVote);
-    } catch {
-      // Transient fetch error ignored; SSE stream/interval recovers automatically
+  // Track optional Firebase owner session (used only inside Admin PII tabs)
+  useEffect(() => {
+    return onAuthStateChanged(auth, (u) => setFirebaseUser(u));
+  }, []);
+
+  // Validate Firestore connectivity & bootstrap default election once
+  useEffect(() => {
+    void testConnection();
+    void ensureElectionInitialized().catch((err) => {
+      console.error('Could not initialize election in Firestore:', err);
+    });
+  }, []);
+
+  // Real-time election config listener
+  useEffect(() => {
+    const unsub = onSnapshot(
+      doc(db, 'config', 'election'),
+      (snap) => {
+        if (!snap.exists()) return;
+        const nextConfig = snap.data() as ElectionConfig;
+        setConfig(nextConfig);
+        setMyVote((prev) => (prev && prev.round !== nextConfig.round ? null : prev));
+      },
+      (err) => {
+        console.error('Config listener error:', err);
+      },
+    );
+    return unsub;
+  }, []);
+
+  // Real-time candidates listener (bounded)
+  useEffect(() => {
+    const q = query(collection(db, 'candidates'), orderBy('order', 'asc'), limit(20));
+    const unsub = onSnapshot(
+      q,
+      (snap) => {
+        if (snap.empty) return;
+        const list = snap.docs
+          .map((d) => d.data() as Candidate)
+          .filter((c) => c.active !== false);
+        if (list.length > 0) setCandidates(list);
+      },
+      (err) => {
+        console.error('Candidates listener error:', err);
+      },
+    );
+    return unsub;
+  }, []);
+
+  const activeRound = config?.round ?? 1;
+  const isClosed = config?.status === 'closed';
+  const hideResultsForVisitor = Boolean(
+    config?.hideResultsUntilClosed && !isClosed && !isFirebaseOwner,
+  );
+  const canSubscribeTally = Boolean(!config || isClosed || !config.hideResultsUntilClosed || isFirebaseOwner);
+
+  // Real-time aggregate tally listener (respects hide-until-closed rules)
+  useEffect(() => {
+    if (!canSubscribeTally) {
+      setTally(null);
+      return;
     }
-  }, [adminToken]);
+    const unsub = onSnapshot(
+      doc(db, 'tallies', ELECTION_ID),
+      (snap) => {
+        if (!snap.exists()) return;
+        setTally(snap.data() as Tally);
+      },
+      (err) => {
+        console.warn('Tally listener error:', err);
+      },
+    );
+    return unsub;
+  }, [canSubscribeTally]);
 
+  // Restore current device vote summary (non-PII) for the active round
   useEffect(() => {
-    void fetchState();
-    const timer = window.setInterval(() => {
-      if (document.visibilityState === 'visible') {
-        void fetchState();
-      }
-    }, 20000);
-    return () => window.clearInterval(timer);
-  }, [fetchState]);
-
-  // Real-time Server-Sent Events stream for all participants
-  useEffect(() => {
-    const source = new EventSource('/api/stream');
-    source.onmessage = (event) => {
-      try {
-        const data = JSON.parse(event.data) as {
-          config: ElectionConfig;
-          candidates: Candidate[];
-          tally: Tally | null;
-        };
-        setConfig(data.config);
-        if (Array.isArray(data.candidates) && data.candidates.length > 0) {
-          setCandidates(data.candidates);
-        }
-        if (data.tally !== null) {
-          setTally(data.tally);
-        } else if (!adminToken) {
-          setTally(null);
-        }
-        setMyVote((prev) => (prev && prev.round !== data.config.round ? null : prev));
-      } catch {
-        // Ignore malformed frame
-      }
-    };
+    let active = true;
+    void checkDeviceVotedInRound(activeRound).then((found) => {
+      if (active) setMyVote(found);
+    });
     return () => {
-      source.close();
+      active = false;
     };
-  }, [adminToken]);
-
-  useEffect(() => {
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') {
-        void fetchState();
-      }
-    };
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [fetchState]);
+  }, [activeRound]);
 
   const safeTally: Tally = tally ?? {
-    electionId: 'bofete-2027',
-    round: config?.round ?? 1,
+    electionId: ELECTION_ID,
+    round: activeRound,
     totalVotes: 0,
+    allRoundsVotes: 0,
+    lastVoteId: '',
     counts: { ...EMPTY_COUNTS },
   };
 
@@ -181,12 +199,6 @@ export default function App() {
     [ranking],
   );
 
-  const isClosed = config?.status === 'closed';
-  const isAdminUnlocked = Boolean(adminToken);
-  const hideResultsForVisitor = Boolean(
-    config?.hideResultsUntilClosed && !isClosed && !isAdminUnlocked,
-  );
-
   const handleConfirmVote = async () => {
     if (!selectedCandidate) return;
     const trimmedName = fullName.trim().replace(/\s+/g, ' ');
@@ -198,88 +210,33 @@ export default function App() {
 
     setSubmittingVote(true);
     setVoteError(null);
-    setVoteErrorReload(false);
-
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
-
     try {
-      const res = await fetch('/api/vote', {
-        method: 'POST',
-        credentials: 'same-origin',
-        cache: 'no-store',
-        signal: controller.signal,
-        headers: {
-          Accept: 'application/json',
-          'Content-Type': 'application/json',
-          'X-Requested-With': 'bofete-vote',
-        },
-        body: JSON.stringify({
-          fullName: trimmedName,
-          whatsapp,
-          candidateId: selectedCandidate.id,
-        }),
+      const result = await submitPublicVote({
+        fullName: trimmedName,
+        whatsapp,
+        candidate: selectedCandidate,
+        round: activeRound,
       });
-      const contentType = res.headers.get('content-type') || '';
-      const rawText = await res.text();
 
-      if (res.redirected || res.url.includes('__cookie_check') || contentType.includes('text/html')) {
+      if (!result.ok) {
         playSoftError();
-        setVoteErrorReload(true);
-        setVoteError(
-          res.status === 404
-            ? 'Serviço de votação indisponível neste endereço (erro 404). Verifique se o app está publicado corretamente.'
-            : 'Sua sessão foi interrompida ou redirecionada. Recarregue a página e confirme seu voto novamente.',
-        );
-        return;
-      }
-
-      let data: {
-        ok?: boolean;
-        tally?: Tally | null;
-        myVote?: MyVoteSummary;
-        error?: string;
-      } = {};
-      try {
-        data = rawText ? (JSON.parse(rawText) as typeof data) : {};
-      } catch {
-        data = {};
-      }
-
-      if (!res.ok || !data.ok || !data.myVote) {
-        playSoftError();
-        if (data.error) {
-          setVoteError(data.error);
-        } else {
-          setVoteErrorReload(true);
-          setVoteError(
-            `Não foi possível registrar seu voto (erro HTTP ${res.status || 0}). Recarregue a página e tente novamente.`,
-          );
-        }
-        if (res.status === 409) {
-          void fetchState();
+        setVoteError(result.message);
+        if (result.code === 'already_voted') {
+          const found = await checkDeviceVotedInRound(activeRound);
+          if (found) setMyVote(found);
         }
         return;
       }
+
       playVoteConfirm();
-      setMyVote(data.myVote);
-      if (data.tally !== undefined) {
-        setTally(data.tally);
-      }
+      setMyVote(result.vote);
       setSelectedCandidate(null);
       setActiveTab('results');
       window.scrollTo({ top: 0, behavior: 'smooth' });
-      void fetchState();
-    } catch (err) {
+    } catch {
       playSoftError();
-      const isAbort = err instanceof DOMException && err.name === 'AbortError';
-      setVoteError(
-        isAbort
-          ? 'O envio demorou mais que o esperado. Verifique sua internet e tente novamente.'
-          : 'Erro de conexão ao registrar seu voto. Tente novamente.',
-      );
+      setVoteError('Erro de conexão ao registrar seu voto. Tente novamente.');
     } finally {
-      window.clearTimeout(timeoutId);
       setSubmittingVote(false);
     }
   };
@@ -292,14 +249,9 @@ export default function App() {
     }, 60);
   };
 
-  const handleAdminDataRefresh = useCallback((nextConfig: ElectionConfig, nextTally: Tally) => {
-    setConfig(nextConfig);
-    setTally(nextTally);
-  }, []);
-
   return (
     <div className="min-h-screen bg-[#060B08] text-[#F5F2E9] pb-24 md:pb-12">
-      {/* Top Bar Contract: 3 zones, 1 row, clean single-line labels */}
+      {/* Top Bar */}
       <header className="sticky top-0 z-30 h-14 border-b border-[#192C21] bg-[#060B08]/90 backdrop-blur-md">
         <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
           <button
@@ -388,7 +340,7 @@ export default function App() {
                 <p className="text-xs font-medium text-[#F2B705] flex flex-wrap items-center gap-2">
                   <span>{isClosed ? 'Votação encerrada' : 'Votação aberta'}</span>
                   <span aria-hidden="true">·</span>
-                  <span>Rodada {config?.round ?? 1}</span>
+                  <span>Rodada {activeRound}</span>
                   {!hideResultsForVisitor ? (
                     <>
                       <span aria-hidden="true">·</span>
@@ -631,8 +583,8 @@ export default function App() {
               totalVotes={safeTally.totalVotes}
               isHiddenForUser={hideResultsForVisitor}
               isClosed={isClosed}
-              round={config?.round ?? 1}
-              isAdminView={Boolean(config?.hideResultsUntilClosed && !isClosed && isAdminUnlocked)}
+              round={activeRound}
+              isAdminView={Boolean(config?.hideResultsUntilClosed && !isClosed && isFirebaseOwner)}
             />
 
             <section
@@ -688,8 +640,8 @@ export default function App() {
               totalVotes={safeTally.totalVotes}
               isHiddenForUser={hideResultsForVisitor}
               isClosed={isClosed}
-              round={config?.round ?? 1}
-              isAdminView={Boolean(config?.hideResultsUntilClosed && !isClosed && isAdminUnlocked)}
+              round={activeRound}
+              isAdminView={Boolean(config?.hideResultsUntilClosed && !isClosed && isFirebaseOwner)}
             />
             <div className="flex flex-col sm:flex-row gap-3 justify-center">
               {!isClosed && !myVote ? (
@@ -714,12 +666,14 @@ export default function App() {
           </div>
         ) : (
           <AdminPanel
-            adminToken={adminToken}
-            onAdminTokenChange={setAdminToken}
+            adminProof={adminProof}
+            onAdminProofChange={setAdminProof}
+            firebaseUser={firebaseUser}
+            isFirebaseOwner={isFirebaseOwner}
             config={config}
             ranking={ranking}
             totalVotes={safeTally.totalVotes}
-            onAdminDataRefresh={handleAdminDataRefresh}
+            allRoundsVotes={safeTally.allRoundsVotes ?? safeTally.totalVotes}
           />
         )}
       </main>
@@ -791,29 +745,21 @@ export default function App() {
         whatsapp={whatsapp}
         onFullNameChange={(val) => {
           setFullName(val);
-          if (voteError) {
-            setVoteError(null);
-            setVoteErrorReload(false);
-          }
+          if (voteError) setVoteError(null);
         }}
         onWhatsappChange={(val) => {
           setWhatsapp(val);
-          if (voteError) {
-            setVoteError(null);
-            setVoteErrorReload(false);
-          }
+          if (voteError) setVoteError(null);
         }}
         onConfirm={handleConfirmVote}
         onClose={() => {
           if (!submittingVote) {
             setVoteError(null);
-            setVoteErrorReload(false);
             setSelectedCandidate(null);
           }
         }}
         submitting={submittingVote}
         errorMessage={voteError}
-        suggestReload={voteErrorReload}
       />
 
       <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} />

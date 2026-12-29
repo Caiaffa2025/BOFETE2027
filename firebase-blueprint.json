@@ -28,6 +28,9 @@
         "round": {
           "type": "integer"
         },
+        "adminConfigured": {
+          "type": "boolean"
+        },
         "updatedAt": {
           "type": "string",
           "format": "date-time"
@@ -44,9 +47,38 @@
         "status",
         "hideResultsUntilClosed",
         "round",
+        "adminConfigured",
         "updatedAt",
         "updatedBy"
       ]
+    },
+    "AdminAuth": {
+      "title": "AdminAuth",
+      "description": "Hash privado da senha administrativa (nunca legível publicamente).",
+      "type": "object",
+      "properties": {
+        "passcodeHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$"
+        },
+        "lastProofHash": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$"
+        },
+        "configuredAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "lastActionAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["passcodeHash", "lastProofHash", "configuredAt", "lastActionAt"]
     },
     "Candidate": {
       "title": "Candidate",
@@ -77,7 +109,7 @@
     },
     "Vote": {
       "title": "Vote",
-      "description": "Registro único e imutável do voto de um participante verificado em uma rodada.",
+      "description": "Registro único e imutável de um voto por aparelho/identidade em uma rodada.",
       "type": "object",
       "properties": {
         "round": {
@@ -98,8 +130,9 @@
         },
         "ownerUid": {
           "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
+          "minLength": 32,
+          "maxLength": 32,
+          "pattern": "^[a-f0-9]+$"
         },
         "nameHash": {
           "type": "string",
@@ -124,7 +157,7 @@
     },
     "Participant": {
       "title": "Participant",
-      "description": "Dados pessoais privados do eleitor (PII isolado, visível apenas ao próprio eleitor e administradores).",
+      "description": "Dados pessoais privados do eleitor (PII isolado, escrita apenas no voto e leitura somente pelo proprietário autenticado).",
       "type": "object",
       "properties": {
         "round": {
@@ -137,8 +170,9 @@
         },
         "ownerUid": {
           "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
+          "minLength": 32,
+          "maxLength": 32,
+          "pattern": "^[a-f0-9]+$"
         },
         "fullName": {
           "type": "string",
@@ -207,8 +241,9 @@
         },
         "ownerUid": {
           "type": "string",
-          "maxLength": 128,
-          "pattern": "^[a-zA-Z0-9_\\-]+$"
+          "minLength": 32,
+          "maxLength": 32,
+          "pattern": "^[a-f0-9]+$"
         },
         "createdAt": {
           "type": "string",
@@ -216,6 +251,33 @@
         }
       },
       "required": ["round", "nameHash", "ownerUid", "createdAt"]
+    },
+    "PhoneLock": {
+      "title": "PhoneLock",
+      "description": "Bloqueio único por hash do número de WhatsApp (quando informado) para impedir votos duplicados.",
+      "type": "object",
+      "properties": {
+        "round": {
+          "type": "integer"
+        },
+        "phoneHash": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]+$"
+        },
+        "ownerUid": {
+          "type": "string",
+          "minLength": 32,
+          "maxLength": 32,
+          "pattern": "^[a-f0-9]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["round", "phoneHash", "ownerUid", "createdAt"]
     },
     "Tally": {
       "title": "Tally",
@@ -233,6 +295,13 @@
         "totalVotes": {
           "type": "integer"
         },
+        "allRoundsVotes": {
+          "type": "integer"
+        },
+        "lastVoteId": {
+          "type": "string",
+          "maxLength": 64
+        },
         "counts": {
           "type": "object",
           "description": "Contagem inteira não negativa para cada candidato oficial."
@@ -242,7 +311,7 @@
           "format": "date-time"
         }
       },
-      "required": ["electionId", "round", "totalVotes", "counts", "updatedAt"]
+      "required": ["electionId", "round", "totalVotes", "allRoundsVotes", "lastVoteId", "counts", "updatedAt"]
     },
     "Admin": {
       "title": "Admin",
@@ -319,7 +388,7 @@
   "firestore": {
     "/config/{configId}": {
       "schema": { "$ref": "#/entities/ElectionConfig" },
-      "description": "Configuração ativa da eleição (documento /config/election)."
+      "description": "Configuração ativa da eleição (/config/election) e hash privado da senha administrativa (/config/adminAuth)."
     },
     "/candidates/{candidateId}": {
       "schema": { "$ref": "#/entities/Candidate" },
@@ -327,15 +396,19 @@
     },
     "/votes/{voteId}": {
       "schema": { "$ref": "#/entities/Vote" },
-      "description": "Voto único por rodada e UID ({round}_{uid})."
+      "description": "Voto único por rodada e aparelho ({round}_{voterId})."
     },
     "/participants/{participantId}": {
       "schema": { "$ref": "#/entities/Participant" },
-      "description": "Dados privados dos participantes por rodada e UID ({round}_{uid})."
+      "description": "Dados privados dos participantes por rodada e aparelho ({round}_{voterId})."
     },
     "/nameLocks/{lockId}": {
       "schema": { "$ref": "#/entities/NameLock" },
       "description": "Bloqueio único de nome normalizado por rodada ({round}_{nameHash})."
+    },
+    "/phoneLocks/{lockId}": {
+      "schema": { "$ref": "#/entities/PhoneLock" },
+      "description": "Bloqueio único de WhatsApp por rodada ({round}_{phoneHash})."
     },
     "/tallies/{electionId}": {
       "schema": { "$ref": "#/entities/Tally" },

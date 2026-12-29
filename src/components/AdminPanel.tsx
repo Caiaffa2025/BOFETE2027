@@ -16,17 +16,30 @@ import {
   Square,
   Users,
 } from 'lucide-react';
-import type { AuditLog, ElectionConfig, ParticipantRecord, RankedCandidate, Tally } from '../types';
+import { signInWithPopup, signOut, type User } from 'firebase/auth';
+import { auth, googleProvider } from '../firebase';
+import type { AuditLog, ElectionConfig, ParticipantRecord, RankedCandidate } from '../types';
+import {
+  fetchAdminAuditLogs,
+  fetchAdminParticipants,
+  resetVotingRoundWithProof,
+  setResultsVisibilityWithProof,
+  setupAdminPasscode,
+  setVotingStatusWithProof,
+  verifyAdminPasscode,
+} from '../services/electionService';
 import { exportResultsToExcel, exportResultsToPdf } from '../utils/exports';
 import { formatTimestampPtBR, formatWhatsAppInput } from '../utils/normalize';
 
 interface AdminPanelProps {
-  adminToken: string | null;
-  onAdminTokenChange: (token: string | null) => void;
+  adminProof: string | null;
+  onAdminProofChange: (proof: string | null) => void;
+  firebaseUser: User | null;
+  isFirebaseOwner: boolean;
   config: ElectionConfig | null;
   ranking: RankedCandidate[];
   totalVotes: number;
-  onAdminDataRefresh: (config: ElectionConfig, tally: Tally) => void;
+  allRoundsVotes: number;
 }
 
 const ACTION_LABELS: Record<AuditLog['action'], string> = {
@@ -38,123 +51,58 @@ const ACTION_LABELS: Record<AuditLog['action'], string> = {
   add_admin: 'Administrador adicionado',
 };
 
-async function parseJsonSafe<T>(res: Response): Promise<T | null> {
-  try {
-    const text = await res.text();
-    return text ? (JSON.parse(text) as T) : null;
-  } catch {
-    return null;
-  }
-}
-
 export function AdminPanel({
-  adminToken,
-  onAdminTokenChange,
+  adminProof,
+  onAdminProofChange,
+  firebaseUser,
+  isFirebaseOwner,
   config,
   ranking,
   totalVotes,
-  onAdminDataRefresh,
+  allRoundsVotes,
 }: AdminPanelProps) {
   const [subTab, setSubTab] = useState<'participants' | 'history'>('participants');
   const [roundFilter, setRoundFilter] = useState<'current' | 'all'>('current');
   const [searchTerm, setSearchTerm] = useState('');
   const [participants, setParticipants] = useState<ParticipantRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
-  const [totalAllRoundsVotes, setTotalAllRoundsVotes] = useState(0);
   const [loadingData, setLoadingData] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState('');
 
-  // Password-only gate state (zero Google email required)
-  const [gateLoading, setGateLoading] = useState(false);
-  const [passcodeConfigured, setPasscodeConfigured] = useState<boolean | null>(null);
-  const [passcodeSource, setPasscodeSource] = useState<'env' | 'claimed' | 'none'>('none');
-  const [unlocked, setUnlocked] = useState(false);
+  // Password-only login state (NO Google email required to unlock panel)
   const [passcodeInput, setPasscodeInput] = useState('');
   const [passcodeConfirmInput, setPasscodeConfirmInput] = useState('');
   const [showPasscode, setShowPasscode] = useState(false);
   const [passcodeError, setPasscodeError] = useState<string | null>(null);
   const [passcodeSubmitting, setPasscodeSubmitting] = useState(false);
 
-  const checkPasscodeStatus = useCallback(async () => {
-    setGateLoading(true);
-    try {
-      const headers: Record<string, string> = {};
-      if (adminToken) headers.Authorization = `Bearer ${adminToken}`;
-      const res = await fetch('/api/admin/status', { headers });
-      if (!res.ok) throw new Error('status');
-      const data = await parseJsonSafe<{
-        configured: boolean;
-        source: 'env' | 'claimed' | 'none';
-        unlocked: boolean;
-      }>(res);
-      if (!data) throw new Error('status');
-      setPasscodeConfigured(data.configured);
-      setPasscodeSource(data.source);
-      setUnlocked(data.unlocked);
-      if (!data.unlocked && adminToken) {
-        onAdminTokenChange(null);
-      }
-    } catch {
-      setPasscodeError('Não foi possível conectar ao servidor. Recarregue a página.');
-    } finally {
-      setGateLoading(false);
-    }
-  }, [adminToken, onAdminTokenChange]);
-
-  useEffect(() => {
-    void checkPasscodeStatus();
-  }, [checkPasscodeStatus]);
-
+  const unlocked = Boolean(adminProof);
   const activeRound = config?.round;
+  const needsSetup = config ? config.adminConfigured !== true : false;
 
-  const loadAdminOverview = useCallback(
-    async (roundOverride?: number) => {
-      if (!unlocked || !adminToken) return;
-      setLoadingData(true);
-      try {
-        const targetRound = roundOverride ?? activeRound;
-        const qs =
-          roundFilter === 'current' && typeof targetRound === 'number'
-            ? `?round=${encodeURIComponent(String(targetRound))}`
-            : '';
-        const res = await fetch(`/api/admin/overview${qs}`, {
-          headers: { Authorization: `Bearer ${adminToken}` },
-        });
-        if (res.status === 401) {
-          onAdminTokenChange(null);
-          setUnlocked(false);
-          return;
-        }
-        if (!res.ok) throw new Error('overview');
-        const data = await parseJsonSafe<{
-          config: ElectionConfig;
-          tally: Tally;
-          totalAllRoundsVotes?: number;
-          participants: ParticipantRecord[];
-          auditLogs: AuditLog[];
-        }>(res);
-        if (!data) throw new Error('overview');
-        setParticipants(data.participants);
-        setAuditLogs(data.auditLogs);
-        if (typeof data.totalAllRoundsVotes === 'number') {
-          setTotalAllRoundsVotes(data.totalAllRoundsVotes);
-        }
-        onAdminDataRefresh(data.config, data.tally);
-      } catch {
-        setFeedback({ type: 'err', text: 'Não foi possível carregar os registros administrativos.' });
-      } finally {
-        setLoadingData(false);
-      }
-    },
-    [unlocked, adminToken, roundFilter, activeRound, onAdminTokenChange, onAdminDataRefresh],
-  );
+  const loadProtectedRecords = useCallback(async () => {
+    if (!unlocked || !isFirebaseOwner) return;
+    setLoadingData(true);
+    try {
+      const [parts, logs] = await Promise.all([
+        fetchAdminParticipants(roundFilter === 'current' ? activeRound : undefined),
+        fetchAdminAuditLogs(),
+      ]);
+      setParticipants(parts);
+      setAuditLogs(logs);
+    } catch {
+      setFeedback({ type: 'err', text: 'Não foi possível carregar os registros privados agora.' });
+    } finally {
+      setLoadingData(false);
+    }
+  }, [unlocked, isFirebaseOwner, roundFilter, activeRound]);
 
   useEffect(() => {
-    void loadAdminOverview();
-  }, [loadAdminOverview, totalVotes]);
+    void loadProtectedRecords();
+  }, [loadProtectedRecords, totalVotes]);
 
   const handleUnlockSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -165,22 +113,14 @@ export function AdminPanel({
     }
     setPasscodeSubmitting(true);
     try {
-      const res = await fetch('/api/admin/verify-passcode', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passcode: passcodeInput }),
-      });
-      const data = await parseJsonSafe<{ token?: string; error?: string }>(res);
-      if (!res.ok || !data?.token) {
-        setPasscodeError(data?.error || 'Senha incorreta.');
+      const res = await verifyAdminPasscode(passcodeInput);
+      if (!res.ok) {
+        setPasscodeError(res.error);
         return;
       }
       setPasscodeInput('');
       setShowPasscode(false);
-      onAdminTokenChange(data.token);
-      setUnlocked(true);
-    } catch {
-      setPasscodeError('Erro de conexão ao verificar a senha.');
+      onAdminProofChange(res.proof);
     } finally {
       setPasscodeSubmitting(false);
     }
@@ -199,78 +139,62 @@ export function AdminPanel({
     }
     setPasscodeSubmitting(true);
     try {
-      const res = await fetch('/api/admin/setup-passcode', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ passcode: passcodeInput }),
-      });
-      const data = await parseJsonSafe<{
-        token?: string;
-        source?: 'env' | 'claimed' | 'none';
-        error?: string;
-      }>(res);
-      if (!res.ok || !data?.token) {
-        setPasscodeError(data?.error || 'Não foi possível definir a senha.');
+      const res = await setupAdminPasscode(passcodeInput);
+      if (!res.ok) {
+        setPasscodeError(res.error);
         return;
       }
       setPasscodeInput('');
       setPasscodeConfirmInput('');
       setShowPasscode(false);
-      setPasscodeConfigured(true);
-      setPasscodeSource(data.source ?? 'claimed');
-      onAdminTokenChange(data.token);
-      setUnlocked(true);
-    } catch {
-      setPasscodeError('Erro de conexão ao salvar a senha.');
+      onAdminProofChange(res.proof);
     } finally {
       setPasscodeSubmitting(false);
     }
   };
 
   const handleLockPanel = async () => {
-    if (adminToken) {
-      try {
-        await fetch('/api/admin/logout', {
-          method: 'POST',
-          headers: { Authorization: `Bearer ${adminToken}` },
-        });
-      } catch {
-        // Ignore network errors while clearing session
-      }
-    }
-    onAdminTokenChange(null);
-    setUnlocked(false);
+    onAdminProofChange(null);
     setPasscodeInput('');
     setParticipants([]);
     setAuditLogs([]);
+    setFeedback(null);
+  };
+
+  const handleOwnerSignIn = async () => {
+    setBusyAction('owner');
+    setFeedback(null);
+    try {
+      await signInWithPopup(auth, googleProvider);
+    } catch {
+      setFeedback({ type: 'err', text: 'Não foi possível concluir a autenticação do proprietário.' });
+    } finally {
+      setBusyAction(null);
+    }
+  };
+
+  const handleOwnerSignOut = async () => {
+    try {
+      await signOut(auth);
+      setParticipants([]);
+      setAuditLogs([]);
+    } catch {
+      // Ignore sign-out errors
+    }
   };
 
   const handleToggleStatus = async () => {
-    if (!adminToken || !config) return;
+    if (!adminProof || !config) return;
     const next = config.status === 'open' ? 'closed' : 'open';
     setBusyAction('status');
     setFeedback(null);
     try {
-      const res = await fetch('/api/admin/voting-status', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminToken}`,
-        },
-        body: JSON.stringify({ status: next }),
-      });
-      if (res.status === 401) {
-        onAdminTokenChange(null);
-        setUnlocked(false);
-        setPasscodeError('Sua sessão expirou. Digite a senha novamente.');
-        return;
-      }
-      if (!res.ok) throw new Error('status');
+      await setVotingStatusWithProof(config, next, adminProof);
       setFeedback({
         type: 'ok',
         text: next === 'closed' ? 'Votação encerrada oficialmente.' : 'Votação reaberta.',
       });
-      await loadAdminOverview();
+      await loadProtectedRecords();
     } catch {
       setFeedback({ type: 'err', text: 'Não foi possível alterar o status da votação.' });
     } finally {
@@ -279,32 +203,18 @@ export function AdminPanel({
   };
 
   const handleToggleHide = async () => {
-    if (!adminToken || !config) return;
+    if (!adminProof || !config) return;
     setBusyAction('hide');
     setFeedback(null);
     try {
-      const res = await fetch('/api/admin/visibility', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminToken}`,
-        },
-        body: JSON.stringify({ hideResultsUntilClosed: !config.hideResultsUntilClosed }),
-      });
-      if (res.status === 401) {
-        onAdminTokenChange(null);
-        setUnlocked(false);
-        setPasscodeError('Sua sessão expirou. Digite a senha novamente.');
-        return;
-      }
-      if (!res.ok) throw new Error('visibility');
+      await setResultsVisibilityWithProof(config, !config.hideResultsUntilClosed, adminProof);
       setFeedback({
         type: 'ok',
         text: !config.hideResultsUntilClosed
           ? 'Resultados ocultados para os participantes até o encerramento.'
           : 'Resultados liberados em tempo real para todos.',
       });
-      await loadAdminOverview();
+      await loadProtectedRecords();
     } catch {
       setFeedback({ type: 'err', text: 'Não foi possível alterar a visibilidade dos resultados.' });
     } finally {
@@ -313,35 +223,18 @@ export function AdminPanel({
   };
 
   const handleConfirmReset = async () => {
-    if (!adminToken || !config || resetConfirmText.trim().toUpperCase() !== 'REINICIAR') return;
+    if (!adminProof || !config || resetConfirmText.trim().toUpperCase() !== 'REINICIAR') return;
     setBusyAction('reset');
     setFeedback(null);
     try {
-      const res = await fetch('/api/admin/reset', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          Authorization: `Bearer ${adminToken}`,
-        },
-        body: JSON.stringify({ confirm: resetConfirmText }),
-      });
-      if (res.status === 401) {
-        onAdminTokenChange(null);
-        setUnlocked(false);
-        setResetModalOpen(false);
-        setPasscodeError('Sua sessão expirou. Digite a senha novamente.');
-        return;
-      }
-      if (!res.ok) throw new Error('reset');
-      const resetData = await parseJsonSafe<{ config?: ElectionConfig }>(res);
-      const newRound = resetData?.config?.round ?? config.round + 1;
+      const newRound = await resetVotingRoundWithProof(config, totalVotes, adminProof);
       setResetModalOpen(false);
       setResetConfirmText('');
       setFeedback({
         type: 'ok',
-        text: `Nova rodada #${newRound} aberta. Os registros anteriores continuam salvos no histórico.`,
+        text: `Nova rodada #${newRound} aberta. O total histórico permanece salvo no banco.`,
       });
-      await loadAdminOverview(newRound);
+      await loadProtectedRecords();
     } catch {
       setFeedback({ type: 'err', text: 'Falha ao reiniciar a votação.' });
     } finally {
@@ -370,40 +263,39 @@ export function AdminPanel({
     await exportResultsToExcel(config, ranking, totalVotes, participants);
   };
 
-  const handleDownloadBackup = async () => {
-    if (!adminToken) return;
-    try {
-      const res = await fetch('/api/admin/backup', {
-        headers: { Authorization: `Bearer ${adminToken}` },
-      });
-      if (!res.ok) throw new Error('backup');
-      const blob = await res.blob();
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `bofete-2027-backup-r${config?.round ?? 1}.json`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      setFeedback({ type: 'ok', text: 'Backup completo dos votos baixado com sucesso.' });
-    } catch {
-      setFeedback({ type: 'err', text: 'Não foi possível gerar o backup agora.' });
-    }
+  const handleDownloadBackup = () => {
+    if (!config) return;
+    const payload = {
+      exportedAt: new Date().toISOString(),
+      config,
+      ranking,
+      totalVotes,
+      allRoundsVotes,
+      participants,
+      auditLogs,
+    };
+    const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `bofete-2027-backup-r${config.round}.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    setFeedback({ type: 'ok', text: 'Backup baixado com sucesso.' });
   };
 
-  // Screen 1: Password-only lock screen (NO Google login!)
+  // Screen 1: Password-only lock screen (NO Google login required!)
   if (!unlocked) {
-    if (gateLoading && passcodeConfigured === null) {
+    if (!config) {
       return (
         <section className="max-w-md mx-auto rounded-3xl border border-[#1E3527] bg-[#0B1710] p-8 text-center">
           <Loader2 className="h-6 w-6 animate-spin text-[#F2B705] mx-auto" />
-          <p className="mt-3 text-sm text-[#A9B8AC]">Abrindo acesso administrativo...</p>
+          <p className="mt-3 text-sm text-[#A9B8AC]">Conectando ao banco de dados...</p>
         </section>
       );
     }
-
-    const needsSetup = passcodeConfigured === false;
 
     return (
       <section className="max-w-md mx-auto rounded-3xl border border-[#1E3527] bg-[#0B1710] p-7 sm:p-8">
@@ -416,7 +308,7 @@ export function AdminPanel({
         <p className="mt-2 text-center text-sm text-[#A9B8AC] leading-relaxed">
           {needsSetup
             ? 'Primeiro acesso: digite e confirme a senha oculta para liberar o painel. Nenhum e-mail é necessário.'
-            : 'Digite somente a senha do administrador para abrir os controles, participantes e exportações.'}
+            : 'Digite somente a senha do administrador para abrir os controles e exportações.'}
         </p>
 
         <form
@@ -511,15 +403,17 @@ export function AdminPanel({
           </h2>
         </div>
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => void loadAdminOverview()}
-            disabled={loadingData}
-            className="min-h-[44px] rounded-xl border border-[#243B2E] bg-[#0B1710] px-4 py-2 text-xs font-medium text-[#D6E0D8] hover:border-[#F2B705]/40 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
-          >
-            <RefreshCw className={`h-3.5 w-3.5 ${loadingData ? 'animate-spin' : ''}`} />
-            Atualizar
-          </button>
+          {isFirebaseOwner ? (
+            <button
+              type="button"
+              onClick={() => void loadProtectedRecords()}
+              disabled={loadingData}
+              className="min-h-[44px] rounded-xl border border-[#243B2E] bg-[#0B1710] px-4 py-2 text-xs font-medium text-[#D6E0D8] hover:border-[#F2B705]/40 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
+            >
+              <RefreshCw className={`h-3.5 w-3.5 ${loadingData ? 'animate-spin' : ''}`} />
+              Atualizar
+            </button>
+          ) : null}
           <button
             type="button"
             onClick={() => void handleLockPanel()}
@@ -530,13 +424,6 @@ export function AdminPanel({
           </button>
         </div>
       </div>
-
-      {passcodeSource === 'claimed' ? (
-        <div className="rounded-2xl border border-[#F2B705]/30 bg-[#121C10] px-4 py-3 text-xs text-[#E8DFC0]">
-          Senha salva com segurança no servidor. Antes de publicar em produção, recomendamos definir
-          também <strong>ADMIN_PASSCODE</strong> em Settings → Secrets.
-        </div>
-      ) : null}
 
       {feedback ? (
         <div
@@ -557,12 +444,8 @@ export function AdminPanel({
           <p className="mt-2 font-mono-num text-3xl font-bold text-[#F2B705]">{totalVotes}</p>
         </div>
         <div className="rounded-2xl border border-[#1E3527] bg-[#0B1710] p-5">
-          <p className="text-xs text-[#A9B8AC]">
-            Participantes ({roundFilter === 'current' ? `R${config.round}` : 'Todos'})
-          </p>
-          <p className="mt-2 font-mono-num text-3xl font-bold text-[#F5F2E9]">
-            {participants.length}
-          </p>
+          <p className="text-xs text-[#A9B8AC]">Rodada atual</p>
+          <p className="mt-2 font-mono-num text-3xl font-bold text-[#F5F2E9]">#{config.round}</p>
         </div>
         <div className="rounded-2xl border border-[#1E3527] bg-[#0B1710] p-5">
           <p className="text-xs text-[#A9B8AC]">Situação</p>
@@ -573,7 +456,7 @@ export function AdminPanel({
         <div className="rounded-2xl border border-[#1E3527] bg-[#0B1710] p-5">
           <p className="text-xs text-[#A9B8AC]">Gravados no sistema (total)</p>
           <p className="mt-2 font-mono-num text-3xl font-bold text-[#F5F2E9]">
-            {totalAllRoundsVotes}
+            {allRoundsVotes}
           </p>
         </div>
       </div>
@@ -664,7 +547,7 @@ export function AdminPanel({
             </button>
             <button
               type="button"
-              onClick={() => void handleDownloadBackup()}
+              onClick={handleDownloadBackup}
               className="min-h-[46px] rounded-xl border border-[#243B2E] bg-[#102017] px-2 py-2.5 text-xs font-medium text-[#F5F2E9] hover:border-[#F2B705]/50 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
               <Download className="h-3.5 w-3.5 text-[#F2B705]" />
@@ -674,7 +557,7 @@ export function AdminPanel({
         </div>
       </div>
 
-      {/* Participants & History tabs */}
+      {/* Private Participants & Audit History (protected by strict Firestore PII rules) */}
       <div className="rounded-3xl border border-[#1E3527] bg-[#0B1710] p-5 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#1B2F23] pb-4">
           <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#07100B] border border-[#1B2F23] w-fit">
@@ -704,7 +587,7 @@ export function AdminPanel({
             </button>
           </div>
 
-          {subTab === 'participants' ? (
+          {isFirebaseOwner && subTab === 'participants' ? (
             <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
               <div className="relative">
                 <Search className="h-4 w-4 text-[#6F8475] absolute left-3 top-1/2 -translate-y-1/2" />
@@ -740,41 +623,74 @@ export function AdminPanel({
           ) : null}
         </div>
 
-        {subTab === 'participants' ? (
-          filteredParticipants.length === 0 ? (
-            <p className="py-10 text-center text-sm text-[#8E9E92]">
-              {loadingData ? 'Carregando participantes...' : 'Nenhum voto encontrado neste filtro.'}
+        {!isFirebaseOwner ? (
+          <div className="py-8 text-center max-w-md mx-auto space-y-3">
+            <p className="text-sm text-[#C7D2C9] leading-relaxed">
+              Para proteger a privacidade dos nomes e números de WhatsApp no banco de dados, os
+              detalhes individuais só são exibidos após confirmar a conta do proprietário.
             </p>
-          ) : (
-            <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[540px]">
-                <thead>
-                  <tr className="border-b border-[#1E3527] text-xs font-medium text-[#8FA294]">
-                    <th className="py-3 pr-4">Participante</th>
-                    <th className="py-3 pr-4">WhatsApp</th>
-                    <th className="py-3 pr-4">Voto</th>
-                    <th className="py-3 pr-4">Rodada</th>
-                    <th className="py-3">Data / Hora</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-[#15261C] text-sm">
-                  {filteredParticipants.map((p) => (
-                    <tr key={p.id} className="hover:bg-[#0F1F15] transition-colors">
-                      <td className="py-3 pr-4 font-medium text-[#F5F2E9]">{p.fullName}</td>
-                      <td className="py-3 pr-4 font-mono-num text-xs text-[#C7D2C9]">
-                        {p.whatsapp ? formatWhatsAppInput(p.whatsapp) : '—'}
-                      </td>
-                      <td className="py-3 pr-4 font-semibold text-[#F2B705]">{p.candidateName}</td>
-                      <td className="py-3 pr-4 font-mono-num text-xs text-[#A9B8AC]">#{p.round}</td>
-                      <td className="py-3 font-mono-num text-xs text-[#A9B8AC]">
-                        {formatTimestampPtBR(p.votedAt)}
-                      </td>
+            {firebaseUser ? (
+              <p className="text-xs text-amber-300">
+                A conta conectada não possui permissão de leitura privada.
+              </p>
+            ) : null}
+            <button
+              type="button"
+              onClick={() => void handleOwnerSignIn()}
+              disabled={busyAction === 'owner'}
+              className="min-h-[44px] rounded-xl border border-[#2C4B38] bg-[#102017] px-5 py-2.5 text-xs font-semibold text-[#F2B705] hover:border-[#F2B705]/50 transition-colors"
+            >
+              {busyAction === 'owner'
+                ? 'Conectando...'
+                : 'Liberar lista privada (proprietário)'}
+            </button>
+          </div>
+        ) : subTab === 'participants' ? (
+          <>
+            {filteredParticipants.length === 0 ? (
+              <p className="py-10 text-center text-sm text-[#8E9E92]">
+                {loadingData ? 'Carregando participantes...' : 'Nenhum voto encontrado neste filtro.'}
+              </p>
+            ) : (
+              <div className="mt-4 overflow-x-auto">
+                <table className="w-full text-left border-collapse min-w-[540px]">
+                  <thead>
+                    <tr className="border-b border-[#1E3527] text-xs font-medium text-[#8FA294]">
+                      <th className="py-3 pr-4">Participante</th>
+                      <th className="py-3 pr-4">WhatsApp</th>
+                      <th className="py-3 pr-4">Voto</th>
+                      <th className="py-3 pr-4">Rodada</th>
+                      <th className="py-3">Data / Hora</th>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
+                  </thead>
+                  <tbody className="divide-y divide-[#15261C] text-sm">
+                    {filteredParticipants.map((p) => (
+                      <tr key={p.id} className="hover:bg-[#0F1F15] transition-colors">
+                        <td className="py-3 pr-4 font-medium text-[#F5F2E9]">{p.fullName}</td>
+                        <td className="py-3 pr-4 font-mono-num text-xs text-[#C7D2C9]">
+                          {p.whatsapp ? formatWhatsAppInput(p.whatsapp) : '—'}
+                        </td>
+                        <td className="py-3 pr-4 font-semibold text-[#F2B705]">{p.candidateName}</td>
+                        <td className="py-3 pr-4 font-mono-num text-xs text-[#A9B8AC]">#{p.round}</td>
+                        <td className="py-3 font-mono-num text-xs text-[#A9B8AC]">
+                          {formatTimestampPtBR(p.votedAt)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+            <div className="mt-4 flex justify-end">
+              <button
+                type="button"
+                onClick={() => void handleOwnerSignOut()}
+                className="text-xs text-[#7E9284] hover:text-[#F5F2E9] transition-colors"
+              >
+                Ocultar lista privada
+              </button>
             </div>
-          )
+          </>
         ) : auditLogs.length === 0 ? (
           <p className="py-10 text-center text-sm text-[#8E9E92]">
             {loadingData ? 'Carregando histórico...' : 'Nenhuma alteração administrativa registrada ainda.'}
@@ -815,8 +731,8 @@ export function AdminPanel({
             </h3>
             <p className="mt-2 text-sm text-[#C7D2C9] leading-relaxed">
               Esta ação encerra a contagem da rodada <strong>#{config.round}</strong> e inicia a
-              rodada <strong>#{config.round + 1}</strong> zerada. O histórico anterior será mantido
-              para consulta no painel.
+              rodada <strong>#{config.round + 1}</strong> zerada. O histórico anterior permanece
+              salvo no banco de dados.
             </p>
             <label
               htmlFor="reset-confirm-input"
