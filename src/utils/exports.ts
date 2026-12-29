@@ -113,7 +113,6 @@ export async function exportResultsToExcel(
     [
       { value: 'Rodada', fontWeight: 'bold' },
       { value: 'Nome Completo', fontWeight: 'bold' },
-      { value: 'E-mail Verificado', fontWeight: 'bold' },
       { value: 'WhatsApp', fontWeight: 'bold' },
       { value: 'Candidato', fontWeight: 'bold' },
       { value: 'Data e Hora', fontWeight: 'bold' },
@@ -121,7 +120,6 @@ export async function exportResultsToExcel(
     ...participants.map((p): Row => [
       { value: p.round, type: Number },
       { value: p.fullName, type: String },
-      { value: p.email, type: String },
       { value: p.whatsapp ? formatWhatsAppInput(p.whatsapp) : '', type: String },
       { value: p.candidateName, type: String },
       { value: formatTimestampPtBR(p.votedAt), type: String },
@@ -137,14 +135,7 @@ export async function exportResultsToExcel(
     {
       sheet: 'Participantes',
       data: participantsSheet,
-      columns: [
-        { width: 10 },
-        { width: 28 },
-        { width: 30 },
-        { width: 18 },
-        { width: 16 },
-        { width: 20 },
-      ],
+      columns: [{ width: 10 }, { width: 28 }, { width: 18 }, { width: 16 }, { width: 20 }],
     },
   ]).toFile(`bofete-2027-rodada-${config.round}.xlsx`);
 }

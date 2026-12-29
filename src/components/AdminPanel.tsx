@@ -9,39 +9,24 @@ import {
   KeyRound,
   Loader2,
   Lock,
-  LogOut,
   Play,
   RefreshCw,
   RotateCcw,
   Search,
-  ShieldCheck,
   Square,
   Users,
 } from 'lucide-react';
-import type { User } from 'firebase/auth';
-import type { AuditLog, ElectionConfig, ParticipantRecord, RankedCandidate } from '../types';
-import {
-  fetchAdminAuditLogs,
-  fetchAdminParticipants,
-  initializeElection,
-  resetVotingRound,
-  setResultsVisibility,
-  setVotingStatus,
-} from '../services/electionService';
+import type { AuditLog, ElectionConfig, ParticipantRecord, RankedCandidate, Tally } from '../types';
 import { exportResultsToExcel, exportResultsToPdf } from '../utils/exports';
 import { formatTimestampPtBR, formatWhatsAppInput } from '../utils/normalize';
 
 interface AdminPanelProps {
-  user: User | null;
-  isAdmin: boolean;
   adminToken: string | null;
   onAdminTokenChange: (token: string | null) => void;
   config: ElectionConfig | null;
   ranking: RankedCandidate[];
   totalVotes: number;
-  onSignIn: () => Promise<void>;
-  onSignOut: () => Promise<void>;
-  onConfigChanged?: () => void;
+  onAdminDataRefresh: (config: ElectionConfig, tally: Tally) => void;
 }
 
 const ACTION_LABELS: Record<AuditLog['action'], string> = {
@@ -54,16 +39,12 @@ const ACTION_LABELS: Record<AuditLog['action'], string> = {
 };
 
 export function AdminPanel({
-  user,
-  isAdmin,
   adminToken,
   onAdminTokenChange,
   config,
   ranking,
   totalVotes,
-  onSignIn,
-  onSignOut,
-  onConfigChanged,
+  onAdminDataRefresh,
 }: AdminPanelProps) {
   const [subTab, setSubTab] = useState<'participants' | 'history'>('participants');
   const [roundFilter, setRoundFilter] = useState<'current' | 'all'>('current');
@@ -76,7 +57,7 @@ export function AdminPanel({
   const [resetModalOpen, setResetModalOpen] = useState(false);
   const [resetConfirmText, setResetConfirmText] = useState('');
 
-  // Server-side passcode gate state
+  // Password-only gate state (zero Google email required)
   const [gateLoading, setGateLoading] = useState(false);
   const [passcodeConfigured, setPasscodeConfigured] = useState<boolean | null>(null);
   const [passcodeSource, setPasscodeSource] = useState<'env' | 'claimed' | 'none'>('none');
@@ -88,16 +69,12 @@ export function AdminPanel({
   const [passcodeSubmitting, setPasscodeSubmitting] = useState(false);
 
   const checkPasscodeStatus = useCallback(async () => {
-    if (!isAdmin) {
-      setUnlocked(false);
-      return;
-    }
     setGateLoading(true);
     try {
       const headers: Record<string, string> = {};
       if (adminToken) headers.Authorization = `Bearer ${adminToken}`;
       const res = await fetch('/api/admin/status', { headers });
-      if (!res.ok) throw new Error('Falha ao verificar status');
+      if (!res.ok) throw new Error('status');
       const data = (await res.json()) as {
         configured: boolean;
         source: 'env' | 'claimed' | 'none';
@@ -110,15 +87,51 @@ export function AdminPanel({
         onAdminTokenChange(null);
       }
     } catch {
-      setPasscodeError('Não foi possível validar o acesso do servidor. Recarregue a página.');
+      setPasscodeError('Não foi possível conectar ao servidor. Recarregue a página.');
     } finally {
       setGateLoading(false);
     }
-  }, [isAdmin, adminToken, onAdminTokenChange]);
+  }, [adminToken, onAdminTokenChange]);
 
   useEffect(() => {
     void checkPasscodeStatus();
   }, [checkPasscodeStatus]);
+
+  const loadAdminOverview = useCallback(async () => {
+    if (!unlocked || !adminToken) return;
+    setLoadingData(true);
+    try {
+      const qs =
+        roundFilter === 'current' && config ? `?round=${encodeURIComponent(String(config.round))}` : '';
+      const res = await fetch(`/api/admin/overview${qs}`, {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      if (res.status === 401) {
+        onAdminTokenChange(null);
+        setUnlocked(false);
+        return;
+      }
+      if (!res.ok) throw new Error('overview');
+      const data = (await res.json()) as {
+        config: ElectionConfig;
+        tally: Tally;
+        participants: ParticipantRecord[];
+        auditLogs: AuditLog[];
+      };
+      setParticipants(data.participants);
+      setAuditLogs(data.auditLogs);
+      onAdminDataRefresh(data.config, data.tally);
+    } catch {
+      setFeedback({ type: 'err', text: 'Não foi possível carregar os registros administrativos.' });
+    } finally {
+      setLoadingData(false);
+    }
+  }, [unlocked, adminToken, roundFilter, config, onAdminTokenChange, onAdminDataRefresh]);
+
+  useEffect(() => {
+    void loadAdminOverview();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [unlocked, adminToken, roundFilter, totalVotes, config?.round]);
 
   const handleUnlockSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -140,6 +153,7 @@ export function AdminPanel({
         return;
       }
       setPasscodeInput('');
+      setShowPasscode(false);
       onAdminTokenChange(data.token);
       setUnlocked(true);
     } catch {
@@ -178,6 +192,7 @@ export function AdminPanel({
       }
       setPasscodeInput('');
       setPasscodeConfirmInput('');
+      setShowPasscode(false);
       setPasscodeConfigured(true);
       setPasscodeSource(data.source ?? 'claimed');
       onAdminTokenChange(data.token);
@@ -197,7 +212,7 @@ export function AdminPanel({
           headers: { Authorization: `Bearer ${adminToken}` },
         });
       } catch {
-        // Ignore network errors while clearing local session state
+        // Ignore network errors while clearing session
       }
     }
     onAdminTokenChange(null);
@@ -207,66 +222,26 @@ export function AdminPanel({
     setAuditLogs([]);
   };
 
-  const loadAdminRecords = useCallback(async () => {
-    if (!isAdmin || !unlocked || !config) return;
-    setLoadingData(true);
-    try {
-      const [list, logs] = await Promise.all([
-        fetchAdminParticipants(roundFilter === 'current' ? config.round : undefined),
-        fetchAdminAuditLogs(),
-      ]);
-      setParticipants(list);
-      setAuditLogs(logs);
-    } catch {
-      setFeedback({ type: 'err', text: 'Não foi possível carregar os registros administrativos.' });
-    } finally {
-      setLoadingData(false);
-    }
-  }, [isAdmin, unlocked, config, roundFilter]);
-
-  useEffect(() => {
-    void loadAdminRecords();
-  }, [loadAdminRecords]);
-
-  const filteredParticipants = useMemo(() => {
-    const q = searchTerm.trim().toLowerCase();
-    if (!q) return participants;
-    return participants.filter(
-      (p) =>
-        p.fullName.toLowerCase().includes(q) ||
-        p.candidateName.toLowerCase().includes(q) ||
-        p.email.toLowerCase().includes(q) ||
-        p.whatsapp.includes(q.replace(/\D/g, '') || '__none__'),
-    );
-  }, [participants, searchTerm]);
-
-  const handleInit = async () => {
-    if (!user) return;
-    setBusyAction('init');
-    setFeedback(null);
-    try {
-      await initializeElection(user);
-      setFeedback({ type: 'ok', text: 'Eleição BOFETE 2027 iniciada com sucesso.' });
-      onConfigChanged?.();
-    } catch {
-      setFeedback({ type: 'err', text: 'Falha ao inicializar a eleição.' });
-    } finally {
-      setBusyAction(null);
-    }
-  };
-
   const handleToggleStatus = async () => {
-    if (!user || !config) return;
+    if (!adminToken || !config) return;
     const next = config.status === 'open' ? 'closed' : 'open';
     setBusyAction('status');
     setFeedback(null);
     try {
-      await setVotingStatus(user, config, next);
+      const res = await fetch('/api/admin/voting-status', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ status: next }),
+      });
+      if (!res.ok) throw new Error('status');
       setFeedback({
         type: 'ok',
         text: next === 'closed' ? 'Votação encerrada oficialmente.' : 'Votação reaberta.',
       });
-      await loadAdminRecords();
+      await loadAdminOverview();
     } catch {
       setFeedback({ type: 'err', text: 'Não foi possível alterar o status da votação.' });
     } finally {
@@ -275,18 +250,26 @@ export function AdminPanel({
   };
 
   const handleToggleHide = async () => {
-    if (!user || !config) return;
+    if (!adminToken || !config) return;
     setBusyAction('hide');
     setFeedback(null);
     try {
-      await setResultsVisibility(user, config, !config.hideResultsUntilClosed);
+      const res = await fetch('/api/admin/visibility', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ hideResultsUntilClosed: !config.hideResultsUntilClosed }),
+      });
+      if (!res.ok) throw new Error('visibility');
       setFeedback({
         type: 'ok',
         text: !config.hideResultsUntilClosed
           ? 'Resultados ocultados para os participantes até o encerramento.'
           : 'Resultados liberados em tempo real para todos.',
       });
-      await loadAdminRecords();
+      await loadAdminOverview();
     } catch {
       setFeedback({ type: 'err', text: 'Não foi possível alterar a visibilidade dos resultados.' });
     } finally {
@@ -295,24 +278,43 @@ export function AdminPanel({
   };
 
   const handleConfirmReset = async () => {
-    if (!user || !config || resetConfirmText.trim().toUpperCase() !== 'REINICIAR') return;
+    if (!adminToken || !config || resetConfirmText.trim().toUpperCase() !== 'REINICIAR') return;
     setBusyAction('reset');
     setFeedback(null);
     try {
-      await resetVotingRound(user, config, totalVotes);
+      const res = await fetch('/api/admin/reset', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${adminToken}`,
+        },
+        body: JSON.stringify({ confirm: resetConfirmText }),
+      });
+      if (!res.ok) throw new Error('reset');
       setResetModalOpen(false);
       setResetConfirmText('');
       setFeedback({
         type: 'ok',
         text: `Nova rodada #${config.round + 1} aberta. Os registros anteriores continuam salvos no histórico.`,
       });
-      await loadAdminRecords();
+      await loadAdminOverview();
     } catch {
       setFeedback({ type: 'err', text: 'Falha ao reiniciar a votação.' });
     } finally {
       setBusyAction(null);
     }
   };
+
+  const filteredParticipants = useMemo(() => {
+    const q = searchTerm.trim().toLowerCase();
+    if (!q) return participants;
+    return participants.filter(
+      (p) =>
+        p.fullName.toLowerCase().includes(q) ||
+        p.candidateName.toLowerCase().includes(q) ||
+        p.whatsapp.includes(q.replace(/\D/g, '') || '__none__'),
+    );
+  }, [participants, searchTerm]);
 
   const handleExportPdf = () => {
     if (!config) return;
@@ -324,63 +326,13 @@ export function AdminPanel({
     await exportResultsToExcel(config, ranking, totalVotes, participants);
   };
 
-  if (!user) {
-    return (
-      <section className="max-w-lg mx-auto rounded-3xl border border-[#1E3527] bg-[#0B1710] p-8 text-center">
-        <div className="mx-auto h-14 w-14 rounded-2xl border border-[#243B2E] bg-[#102017] flex items-center justify-center text-[#F2B705]">
-          <Lock className="h-6 w-6" />
-        </div>
-        <h2 className="mt-5 font-display text-3xl font-bold text-[#F5F2E9]">
-          Acesso administrativo
-        </h2>
-        <p className="mt-2 text-sm text-[#A9B8AC] leading-relaxed">
-          Esta área é protegida em duas etapas: primeiro entre com a conta Google autorizada e, em
-          seguida, digite a senha oculta do administrador.
-        </p>
-        <button
-          type="button"
-          onClick={() => void onSignIn()}
-          className="mt-6 w-full min-h-[48px] rounded-xl bg-[#F2B705] px-5 py-3 text-sm font-bold text-[#06110A] hover:bg-[#FFD147] transition-colors flex items-center justify-center gap-2"
-        >
-          <ShieldCheck className="h-4 w-4" />
-          1. Entrar com conta Google
-        </button>
-        <p className="mt-4 text-xs text-[#7E9284]">
-          2. Na tela seguinte, o campo de senha abre oculto (••••).
-        </p>
-      </section>
-    );
-  }
-
-  if (!isAdmin) {
-    return (
-      <section className="max-w-lg mx-auto rounded-3xl border border-[#1E3527] bg-[#0B1710] p-8 text-center">
-        <div className="mx-auto h-14 w-14 rounded-2xl border border-[#3A2820] bg-[#1E140E] flex items-center justify-center text-[#F2B705]">
-          <Lock className="h-6 w-6" />
-        </div>
-        <h2 className="mt-5 font-display text-3xl font-bold text-[#F5F2E9]">Acesso restrito</h2>
-        <p className="mt-2 text-sm text-[#A9B8AC] leading-relaxed">
-          A conta <span className="text-[#F5F2E9]">{user.email}</span> não possui permissão de
-          administrador para esta eleição.
-        </p>
-        <button
-          type="button"
-          onClick={() => void onSignOut()}
-          className="mt-6 inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border border-[#243B2E] px-5 py-2.5 text-sm font-medium text-[#C7D2C9] hover:bg-[#14261C] hover:text-[#F5F2E9] transition-colors"
-        >
-          <LogOut className="h-4 w-4" />
-          Trocar conta
-        </button>
-      </section>
-    );
-  }
-
+  // Screen 1: Password-only lock screen (NO Google login!)
   if (!unlocked) {
     if (gateLoading && passcodeConfigured === null) {
       return (
-        <section className="max-w-lg mx-auto rounded-3xl border border-[#1E3527] bg-[#0B1710] p-8 text-center">
+        <section className="max-w-md mx-auto rounded-3xl border border-[#1E3527] bg-[#0B1710] p-8 text-center">
           <Loader2 className="h-6 w-6 animate-spin text-[#F2B705] mx-auto" />
-          <p className="mt-3 text-sm text-[#A9B8AC]">Verificando proteção do painel...</p>
+          <p className="mt-3 text-sm text-[#A9B8AC]">Abrindo acesso administrativo...</p>
         </section>
       );
     }
@@ -393,12 +345,12 @@ export function AdminPanel({
           <KeyRound className="h-6 w-6" />
         </div>
         <h2 className="mt-5 text-center font-display text-3xl font-bold text-[#F5F2E9]">
-          {needsSetup ? 'Definir senha do admin' : 'Painel protegido por senha'}
+          {needsSetup ? 'Cadastrar senha do admin' : 'Acesso do administrador'}
         </h2>
         <p className="mt-2 text-center text-sm text-[#A9B8AC] leading-relaxed">
           {needsSetup
-            ? 'Crie a senha oculta do administrador para proteger este painel. Para torná-la permanente entre reinícios, configure também ADMIN_PASSCODE em Settings → Secrets.'
-            : 'Digite a senha do administrador para liberar os controles, participantes e exportações.'}
+            ? 'Primeiro acesso: digite e confirme a senha oculta para liberar o painel. Nenhum e-mail é necessário.'
+            : 'Digite somente a senha do administrador para abrir os controles, participantes e exportações.'}
         </p>
 
         <form
@@ -410,18 +362,19 @@ export function AdminPanel({
               htmlFor="admin-passcode-input"
               className="block text-xs font-medium text-[#C7D2C9] mb-1.5"
             >
-              {needsSetup ? 'Nova senha do administrador' : 'Senha do administrador'}
+              {needsSetup ? 'Nova senha' : 'Senha de acesso'}
             </label>
             <div className="relative">
               <input
                 id="admin-passcode-input"
                 type={showPasscode ? 'text' : 'password'}
+                inputMode="numeric"
                 autoComplete={needsSetup ? 'new-password' : 'current-password'}
                 maxLength={128}
                 value={passcodeInput}
                 onChange={(e) => setPasscodeInput(e.target.value)}
                 placeholder="••••"
-                className="w-full min-h-[48px] rounded-xl border border-[#243B2E] bg-[#060D09] pl-4 pr-12 text-sm text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25"
+                className="w-full min-h-[50px] rounded-xl border border-[#243B2E] bg-[#060D09] pl-4 pr-12 text-base tracking-widest text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25"
               />
               <button
                 type="button"
@@ -445,12 +398,13 @@ export function AdminPanel({
               <input
                 id="admin-passcode-confirm"
                 type={showPasscode ? 'text' : 'password'}
+                inputMode="numeric"
                 autoComplete="new-password"
                 maxLength={128}
                 value={passcodeConfirmInput}
                 onChange={(e) => setPasscodeConfirmInput(e.target.value)}
                 placeholder="••••"
-                className="w-full min-h-[48px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-sm text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25"
+                className="w-full min-h-[50px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-base tracking-widest text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25"
               />
             </div>
           ) : null}
@@ -464,62 +418,28 @@ export function AdminPanel({
           <button
             type="submit"
             disabled={passcodeSubmitting}
-            className="w-full min-h-[48px] rounded-xl bg-[#F2B705] px-5 py-3 text-sm font-bold text-[#06110A] hover:bg-[#FFD147] transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full min-h-[50px] rounded-xl bg-[#F2B705] px-5 py-3 text-sm font-bold text-[#06110A] hover:bg-[#FFD147] transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {passcodeSubmitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
             ) : (
               <Lock className="h-4 w-4" />
             )}
-            {needsSetup ? 'Salvar senha e desbloquear' : 'Desbloquear painel'}
+            {needsSetup ? 'Salvar senha e entrar' : 'Entrar no painel'}
           </button>
         </form>
-
-        <div className="mt-5 pt-4 border-t border-[#1B2F23] flex items-center justify-between text-xs text-[#8E9E92]">
-          <span className="truncate">{user.email}</span>
-          <button
-            type="button"
-            onClick={() => void onSignOut()}
-            className="text-[#F2B705] hover:underline shrink-0 ml-2 font-medium"
-          >
-            Sair
-          </button>
-        </div>
       </section>
     );
   }
 
-  if (!config) {
-    return (
-      <section className="max-w-xl mx-auto rounded-3xl border border-[#F2B705]/35 bg-[#0B1710] p-8 text-center">
-        <h2 className="font-display text-4xl font-bold text-[#F2B705]">Configuração inicial</h2>
-        <p className="mt-3 text-sm text-[#C7D2C9] leading-relaxed">
-          Conectado como administrador ({user.email}). Clique abaixo para gravar os 5 candidatos
-          oficiais (Sidão, Gabriel, Thiago, Cesar e Matheus) e abrir a votação BOFETE 2027.
-        </p>
-        <button
-          type="button"
-          onClick={() => void handleInit()}
-          disabled={busyAction === 'init'}
-          className="mt-6 w-full sm:w-auto min-h-[48px] rounded-xl bg-[#F2B705] px-8 py-3 text-sm font-bold text-[#06110A] hover:bg-[#FFD147] transition-colors disabled:opacity-50"
-        >
-          {busyAction === 'init' ? 'Inicializando...' : 'Inicializar eleição oficial'}
-        </button>
-        {feedback ? (
-          <p className="mt-4 text-xs text-[#FFD147]">{feedback.text}</p>
-        ) : null}
-      </section>
-    );
-  }
+  if (!config) return null;
 
   return (
     <div className="space-y-6">
-      {/* Header & account */}
+      {/* Header */}
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#1E3527] pb-5">
         <div>
-          <p className="text-xs font-medium text-[#F2B705]">
-            Painel administrativo · {user.email}
-          </p>
+          <p className="text-xs font-medium text-[#F2B705]">Painel administrativo · Desbloqueado</p>
           <h2 className="mt-1 font-display text-3xl sm:text-4xl font-bold text-[#F5F2E9] leading-none">
             Controle da eleição
           </h2>
@@ -527,7 +447,7 @@ export function AdminPanel({
         <div className="flex flex-wrap items-center gap-2.5 shrink-0">
           <button
             type="button"
-            onClick={() => void loadAdminRecords()}
+            onClick={() => void loadAdminOverview()}
             disabled={loadingData}
             className="min-h-[44px] rounded-xl border border-[#243B2E] bg-[#0B1710] px-4 py-2 text-xs font-medium text-[#D6E0D8] hover:border-[#F2B705]/40 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
           >
@@ -540,23 +460,15 @@ export function AdminPanel({
             className="min-h-[44px] rounded-xl border border-[#243B2E] bg-[#102017] px-4 py-2 text-xs font-medium text-[#F2B705] hover:border-[#F2B705]/50 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             <Lock className="h-3.5 w-3.5" />
-            Bloquear
-          </button>
-          <button
-            type="button"
-            onClick={() => void onSignOut()}
-            className="min-h-[44px] rounded-xl border border-[#243B2E] bg-transparent px-4 py-2 text-xs font-medium text-[#A9B8AC] hover:text-[#F5F2E9] transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
-          >
-            <LogOut className="h-3.5 w-3.5" />
-            Sair
+            Bloquear painel
           </button>
         </div>
       </div>
 
       {passcodeSource === 'claimed' ? (
         <div className="rounded-2xl border border-[#F2B705]/30 bg-[#121C10] px-4 py-3 text-xs text-[#E8DFC0]">
-          Senha temporária ativa em memória. Para manter a proteção após reinícios e antes de
-          publicar, defina <strong>ADMIN_PASSCODE</strong> em Settings → Secrets.
+          Senha salva com segurança no servidor. Antes de publicar em produção, recomendamos definir
+          também <strong>ADMIN_PASSCODE</strong> em Settings → Secrets.
         </div>
       ) : null}
 
@@ -579,7 +491,9 @@ export function AdminPanel({
           <p className="mt-2 font-mono-num text-3xl font-bold text-[#F2B705]">{totalVotes}</p>
         </div>
         <div className="rounded-2xl border border-[#1E3527] bg-[#0B1710] p-5">
-          <p className="text-xs text-[#A9B8AC]">Participantes ({roundFilter === 'current' ? `R${config.round}` : 'Todos'})</p>
+          <p className="text-xs text-[#A9B8AC]">
+            Participantes ({roundFilter === 'current' ? `R${config.round}` : 'Todos'})
+          </p>
           <p className="mt-2 font-mono-num text-3xl font-bold text-[#F5F2E9]">
             {participants.length}
           </p>
@@ -731,9 +645,7 @@ export function AdminPanel({
                   type="button"
                   onClick={() => setRoundFilter('current')}
                   className={`min-h-[34px] px-3 rounded-lg text-xs font-medium whitespace-nowrap ${
-                    roundFilter === 'current'
-                      ? 'bg-[#173022] text-[#F2B705]'
-                      : 'text-[#A9B8AC]'
+                    roundFilter === 'current' ? 'bg-[#173022] text-[#F2B705]' : 'text-[#A9B8AC]'
                   }`}
                 >
                   Rodada #{config.round}
@@ -759,12 +671,11 @@ export function AdminPanel({
             </p>
           ) : (
             <div className="mt-4 overflow-x-auto">
-              <table className="w-full text-left border-collapse min-w-[640px]">
+              <table className="w-full text-left border-collapse min-w-[540px]">
                 <thead>
                   <tr className="border-b border-[#1E3527] text-xs font-medium text-[#8FA294]">
                     <th className="py-3 pr-4">Participante</th>
                     <th className="py-3 pr-4">WhatsApp</th>
-                    <th className="py-3 pr-4">E-mail verificado</th>
                     <th className="py-3 pr-4">Voto</th>
                     <th className="py-3 pr-4">Rodada</th>
                     <th className="py-3">Data / Hora</th>
@@ -777,7 +688,6 @@ export function AdminPanel({
                       <td className="py-3 pr-4 font-mono-num text-xs text-[#C7D2C9]">
                         {p.whatsapp ? formatWhatsAppInput(p.whatsapp) : '—'}
                       </td>
-                      <td className="py-3 pr-4 text-xs text-[#A9B8AC]">{p.email}</td>
                       <td className="py-3 pr-4 font-semibold text-[#F2B705]">{p.candidateName}</td>
                       <td className="py-3 pr-4 font-mono-num text-xs text-[#A9B8AC]">#{p.round}</td>
                       <td className="py-3 font-mono-num text-xs text-[#A9B8AC]">
@@ -808,7 +718,6 @@ export function AdminPanel({
                 </div>
                 <div className="text-xs text-[#8FA294] font-mono-num shrink-0 sm:text-right">
                   <div>{formatTimestampPtBR(log.createdAt)}</div>
-                  <div className="font-sans text-[#6F8475]">{log.adminEmail}</div>
                 </div>
               </li>
             ))}
