@@ -334,8 +334,8 @@ export function AdminPanel({
           Acesso administrativo
         </h2>
         <p className="mt-2 text-sm text-[#A9B8AC] leading-relaxed">
-          Esta área é exclusiva dos organizadores do BOFETE 2027 para acompanhar participantes,
-          abrir/encerrar a votação e exportar relatórios.
+          Esta área é protegida em duas etapas: primeiro entre com a conta Google autorizada e, em
+          seguida, digite a senha oculta do administrador.
         </p>
         <button
           type="button"
@@ -343,8 +343,11 @@ export function AdminPanel({
           className="mt-6 w-full min-h-[48px] rounded-xl bg-[#F2B705] px-5 py-3 text-sm font-bold text-[#06110A] hover:bg-[#FFD147] transition-colors flex items-center justify-center gap-2"
         >
           <ShieldCheck className="h-4 w-4" />
-          Entrar com conta Google
+          1. Entrar com conta Google
         </button>
+        <p className="mt-4 text-xs text-[#7E9284]">
+          2. Na tela seguinte, o campo de senha abre oculto (••••).
+        </p>
       </section>
     );
   }
