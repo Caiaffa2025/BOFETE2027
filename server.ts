@@ -13,6 +13,7 @@ const SESSION_SECRET = process.env.SESSION_SECRET?.trim() || crypto.randomBytes(
 const TOKEN_TTL_MS = 4 * 60 * 60 * 1000;
 const DATA_DIR = path.resolve(import.meta.dirname, '.data');
 const STORE_PATH = path.join(DATA_DIR, 'bofete-2027.json');
+const BACKUP_PATH = path.join(DATA_DIR, 'bofete-2027.backup.json');
 const VOTER_COOKIE_NAME = 'bofete_voter_id';
 
 type CandidateId = 'sidao' | 'gabriel' | 'thiago' | 'cesar' | 'matheus';
@@ -131,22 +132,34 @@ function createInitialStore(): PersistedStore {
   };
 }
 
+function readStoreFile(filePath: string): PersistedStore | null {
+  if (!fs.existsSync(filePath)) return null;
+  const parsed = JSON.parse(fs.readFileSync(filePath, 'utf8')) as Partial<PersistedStore>;
+  if (parsed && parsed.config && Array.isArray(parsed.candidates) && Array.isArray(parsed.participants)) {
+    return {
+      config: parsed.config,
+      candidates: parsed.candidates,
+      participants: parsed.participants,
+      auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
+      claimedPasscodeHash: parsed.claimedPasscodeHash ?? null,
+    };
+  }
+  return null;
+}
+
 function loadStore(): PersistedStore {
-  try {
-    if (fs.existsSync(STORE_PATH)) {
-      const parsed = JSON.parse(fs.readFileSync(STORE_PATH, 'utf8')) as Partial<PersistedStore>;
-      if (parsed && parsed.config && Array.isArray(parsed.candidates) && Array.isArray(parsed.participants)) {
-        return {
-          config: parsed.config,
-          candidates: parsed.candidates,
-          participants: parsed.participants,
-          auditLogs: Array.isArray(parsed.auditLogs) ? parsed.auditLogs : [],
-          claimedPasscodeHash: parsed.claimedPasscodeHash ?? null,
-        };
+  for (const candidatePath of [STORE_PATH, BACKUP_PATH]) {
+    try {
+      const loaded = readStoreFile(candidatePath);
+      if (loaded) {
+        if (candidatePath === BACKUP_PATH) {
+          saveStore(loaded);
+        }
+        return loaded;
       }
+    } catch (err) {
+      console.error(`Failed to read election store (${path.basename(candidatePath)}):`, err);
     }
-  } catch (err) {
-    console.error('Failed to read election store, initializing fresh state:', err);
   }
   const initial = createInitialStore();
   saveStore(initial);
@@ -155,8 +168,22 @@ function loadStore(): PersistedStore {
 
 function saveStore(data: PersistedStore): void {
   fs.mkdirSync(DATA_DIR, { recursive: true });
+  const serialized = JSON.stringify(data, null, 2);
   const tmpPath = `${STORE_PATH}.tmp`;
-  fs.writeFileSync(tmpPath, JSON.stringify(data, null, 2), 'utf8');
+  const fd = fs.openSync(tmpPath, 'w');
+  try {
+    fs.writeFileSync(fd, serialized, 'utf8');
+    fs.fsyncSync(fd);
+  } finally {
+    fs.closeSync(fd);
+  }
+  if (fs.existsSync(STORE_PATH)) {
+    try {
+      fs.copyFileSync(STORE_PATH, BACKUP_PATH);
+    } catch {
+      // Keep proceeding with atomic rename
+    }
+  }
   fs.renameSync(tmpPath, STORE_PATH);
 }
 
@@ -681,8 +708,22 @@ async function startServer() {
     res.json({
       config: store.config,
       tally: computeTally(store.config.round),
+      totalAllRoundsVotes: store.participants.length,
       participants: participants.slice(0, 500),
       auditLogs: store.auditLogs.slice(0, 100),
+    });
+  });
+
+  app.get('/api/admin/backup', requireAdmin, (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.setHeader('Content-Disposition', 'attachment; filename="bofete-2027-backup.json"');
+    res.json({
+      exportedAt: new Date().toISOString(),
+      config: store.config,
+      candidates: store.candidates,
+      totalVotesSaved: store.participants.length,
+      participants: store.participants,
+      auditLogs: store.auditLogs,
     });
   });
 

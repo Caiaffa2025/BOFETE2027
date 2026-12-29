@@ -51,6 +51,7 @@ export function AdminPanel({
   const [searchTerm, setSearchTerm] = useState('');
   const [participants, setParticipants] = useState<ParticipantRecord[]>([]);
   const [auditLogs, setAuditLogs] = useState<AuditLog[]>([]);
+  const [totalAllRoundsVotes, setTotalAllRoundsVotes] = useState(0);
   const [loadingData, setLoadingData] = useState(false);
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
@@ -115,11 +116,15 @@ export function AdminPanel({
       const data = (await res.json()) as {
         config: ElectionConfig;
         tally: Tally;
+        totalAllRoundsVotes?: number;
         participants: ParticipantRecord[];
         auditLogs: AuditLog[];
       };
       setParticipants(data.participants);
       setAuditLogs(data.auditLogs);
+      if (typeof data.totalAllRoundsVotes === 'number') {
+        setTotalAllRoundsVotes(data.totalAllRoundsVotes);
+      }
       onAdminDataRefresh(data.config, data.tally);
     } catch {
       setFeedback({ type: 'err', text: 'Não foi possível carregar os registros administrativos.' });
@@ -326,6 +331,28 @@ export function AdminPanel({
     await exportResultsToExcel(config, ranking, totalVotes, participants);
   };
 
+  const handleDownloadBackup = async () => {
+    if (!adminToken) return;
+    try {
+      const res = await fetch('/api/admin/backup', {
+        headers: { Authorization: `Bearer ${adminToken}` },
+      });
+      if (!res.ok) throw new Error('backup');
+      const blob = await res.blob();
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `bofete-2027-backup-r${config?.round ?? 1}.json`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      setFeedback({ type: 'ok', text: 'Backup completo dos votos baixado com sucesso.' });
+    } catch {
+      setFeedback({ type: 'err', text: 'Não foi possível gerar o backup agora.' });
+    }
+  };
+
   // Screen 1: Password-only lock screen (NO Google login!)
   if (!unlocked) {
     if (gateLoading && passcodeConfigured === null) {
@@ -505,8 +532,10 @@ export function AdminPanel({
           </p>
         </div>
         <div className="rounded-2xl border border-[#1E3527] bg-[#0B1710] p-5">
-          <p className="text-xs text-[#A9B8AC]">Rodada ativa</p>
-          <p className="mt-2 font-mono-num text-3xl font-bold text-[#F5F2E9]">#{config.round}</p>
+          <p className="text-xs text-[#A9B8AC]">Gravados no sistema (total)</p>
+          <p className="mt-2 font-mono-num text-3xl font-bold text-[#F5F2E9]">
+            {totalAllRoundsVotes}
+          </p>
         </div>
       </div>
 
@@ -577,22 +606,30 @@ export function AdminPanel({
             <Download className="h-4 w-4 text-[#F2B705]" />
             Exportar resultado
           </h3>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-3 gap-2.5">
             <button
               type="button"
               onClick={handleExportPdf}
-              className="min-h-[46px] rounded-xl border border-[#243B2E] bg-[#102017] px-3 py-2.5 text-sm font-medium text-[#F5F2E9] hover:border-[#F2B705]/50 transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
+              className="min-h-[46px] rounded-xl border border-[#243B2E] bg-[#102017] px-2 py-2.5 text-xs font-medium text-[#F5F2E9] hover:border-[#F2B705]/50 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
-              <FileText className="h-4 w-4 text-[#F2B705]" />
+              <FileText className="h-3.5 w-3.5 text-[#F2B705]" />
               PDF
             </button>
             <button
               type="button"
               onClick={() => void handleExportExcel()}
-              className="min-h-[46px] rounded-xl border border-[#243B2E] bg-[#102017] px-3 py-2.5 text-sm font-medium text-[#F5F2E9] hover:border-[#F2B705]/50 transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
+              className="min-h-[46px] rounded-xl border border-[#243B2E] bg-[#102017] px-2 py-2.5 text-xs font-medium text-[#F5F2E9] hover:border-[#F2B705]/50 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
-              <FileSpreadsheet className="h-4 w-4 text-[#F2B705]" />
+              <FileSpreadsheet className="h-3.5 w-3.5 text-[#F2B705]" />
               Excel
+            </button>
+            <button
+              type="button"
+              onClick={() => void handleDownloadBackup()}
+              className="min-h-[46px] rounded-xl border border-[#243B2E] bg-[#102017] px-2 py-2.5 text-xs font-medium text-[#F5F2E9] hover:border-[#F2B705]/50 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+            >
+              <Download className="h-3.5 w-3.5 text-[#F2B705]" />
+              Backup
             </button>
           </div>
         </div>
