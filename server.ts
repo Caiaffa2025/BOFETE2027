@@ -3,7 +3,6 @@ import crypto from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import express from 'express';
-import { createServer as createViteServer } from 'vite';
 
 const PORT = Number(process.env.PORT || 3000);
 const isProduction = process.env.NODE_ENV === 'production';
@@ -445,9 +444,22 @@ async function startServer() {
   app.disable('x-powered-by');
   app.use(express.json({ limit: '16kb' }));
   app.use(
-    (err: unknown, _req: express.Request, res: express.Response, next: express.NextFunction) => {
-      if (err && typeof err === 'object' && 'type' in err && (err as { type?: string }).type === 'entity.parse.failed') {
+    (err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+      const errType =
+        err && typeof err === 'object' && 'type' in err
+          ? (err as { type?: string }).type
+          : undefined;
+      if (errType === 'entity.parse.failed') {
         res.status(400).json({ error: 'Formato de dados inválido.' });
+        return;
+      }
+      if (errType === 'entity.too.large') {
+        res.status(413).json({ error: 'Dados enviados excedem o tamanho permitido.' });
+        return;
+      }
+      if (req.path.startsWith('/api/')) {
+        console.error('API middleware error:', err);
+        res.status(500).json({ error: 'Erro interno no servidor ao processar a solicitação.' });
         return;
       }
       next(err);
@@ -521,7 +533,7 @@ async function startServer() {
       return;
     }
 
-    const body = req.body as {
+    const body = (req.body && typeof req.body === 'object' ? req.body : {}) as {
       fullName?: unknown;
       whatsapp?: unknown;
       candidateId?: unknown;
@@ -820,7 +832,36 @@ async function startServer() {
     res.json({ config: store.config, tally: computeTally(nextRound) });
   });
 
+  // Ensure no /api/* request ever falls through to HTML index.html
+  app.all('/api/vote', (req, res, next) => {
+    if (req.method === 'POST') {
+      next();
+      return;
+    }
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(405).json({ error: 'Use o formulário de votação para enviar seu voto (POST).' });
+  });
+
+  app.all('/api/*', (_req, res) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(404).json({ error: 'Rota da API não encontrada.' });
+  });
+
+  app.use(
+    (err: unknown, req: express.Request, res: express.Response, next: express.NextFunction) => {
+      if (req.path.startsWith('/api/')) {
+        console.error('Unhandled API error:', err);
+        if (!res.headersSent) {
+          res.status(500).json({ error: 'Erro interno ao registrar dados. Tente novamente.' });
+        }
+        return;
+      }
+      next(err);
+    },
+  );
+
   if (!isProduction) {
+    const { createServer: createViteServer } = await import('vite');
     const vite = await createViteServer({
       server: { middlewareMode: true },
       appType: 'spa',

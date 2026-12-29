@@ -67,6 +67,7 @@ export default function App() {
   const [selectedCandidate, setSelectedCandidate] = useState<Candidate | null>(null);
   const [submittingVote, setSubmittingVote] = useState(false);
   const [voteError, setVoteError] = useState<string | null>(null);
+  const [voteErrorReload, setVoteErrorReload] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
 
@@ -197,11 +198,19 @@ export default function App() {
 
     setSubmittingVote(true);
     setVoteError(null);
+    setVoteErrorReload(false);
+
+    const controller = new AbortController();
+    const timeoutId = window.setTimeout(() => controller.abort(), 15000);
+
     try {
       const res = await fetch('/api/vote', {
         method: 'POST',
         credentials: 'same-origin',
+        cache: 'no-store',
+        signal: controller.signal,
         headers: {
+          Accept: 'application/json',
           'Content-Type': 'application/json',
           'X-Requested-With': 'bofete-vote',
         },
@@ -211,7 +220,20 @@ export default function App() {
           candidateId: selectedCandidate.id,
         }),
       });
+      const contentType = res.headers.get('content-type') || '';
       const rawText = await res.text();
+
+      if (res.redirected || res.url.includes('__cookie_check') || contentType.includes('text/html')) {
+        playSoftError();
+        setVoteErrorReload(true);
+        setVoteError(
+          res.status === 404
+            ? 'Serviço de votação indisponível neste endereço (erro 404). Verifique se o app está publicado corretamente.'
+            : 'Sua sessão foi interrompida ou redirecionada. Recarregue a página e confirme seu voto novamente.',
+        );
+        return;
+      }
+
       let data: {
         ok?: boolean;
         tally?: Tally | null;
@@ -226,7 +248,14 @@ export default function App() {
 
       if (!res.ok || !data.ok || !data.myVote) {
         playSoftError();
-        setVoteError(data.error || 'Não foi possível registrar seu voto. Tente novamente.');
+        if (data.error) {
+          setVoteError(data.error);
+        } else {
+          setVoteErrorReload(true);
+          setVoteError(
+            `Não foi possível registrar seu voto (erro HTTP ${res.status || 0}). Recarregue a página e tente novamente.`,
+          );
+        }
         if (res.status === 409) {
           void fetchState();
         }
@@ -241,10 +270,16 @@ export default function App() {
       setActiveTab('results');
       window.scrollTo({ top: 0, behavior: 'smooth' });
       void fetchState();
-    } catch {
+    } catch (err) {
       playSoftError();
-      setVoteError('Erro de conexão ao registrar seu voto. Tente novamente.');
+      const isAbort = err instanceof DOMException && err.name === 'AbortError';
+      setVoteError(
+        isAbort
+          ? 'O envio demorou mais que o esperado. Verifique sua internet e tente novamente.'
+          : 'Erro de conexão ao registrar seu voto. Tente novamente.',
+      );
     } finally {
+      window.clearTimeout(timeoutId);
       setSubmittingVote(false);
     }
   };
@@ -756,21 +791,29 @@ export default function App() {
         whatsapp={whatsapp}
         onFullNameChange={(val) => {
           setFullName(val);
-          if (voteError) setVoteError(null);
+          if (voteError) {
+            setVoteError(null);
+            setVoteErrorReload(false);
+          }
         }}
         onWhatsappChange={(val) => {
           setWhatsapp(val);
-          if (voteError) setVoteError(null);
+          if (voteError) {
+            setVoteError(null);
+            setVoteErrorReload(false);
+          }
         }}
         onConfirm={handleConfirmVote}
         onClose={() => {
           if (!submittingVote) {
             setVoteError(null);
+            setVoteErrorReload(false);
             setSelectedCandidate(null);
           }
         }}
         submitting={submittingVote}
         errorMessage={voteError}
+        suggestReload={voteErrorReload}
       />
 
       <ShareModal open={shareOpen} onClose={() => setShareOpen(false)} />

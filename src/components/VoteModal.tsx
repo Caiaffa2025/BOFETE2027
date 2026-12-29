@@ -13,6 +13,7 @@ interface VoteModalProps {
   onClose: () => void;
   submitting: boolean;
   errorMessage: string | null;
+  suggestReload?: boolean;
 }
 
 export function VoteModal({
@@ -25,6 +26,7 @@ export function VoteModal({
   onClose,
   submitting,
   errorMessage,
+  suggestReload = false,
 }: VoteModalProps) {
   useEffect(() => {
     if (!candidate) return;
@@ -126,9 +128,18 @@ export function VoteModal({
           </div>
 
           {errorMessage ? (
-            <p className="rounded-xl border border-red-500/30 bg-red-950/40 px-3.5 py-2.5 text-xs text-red-200">
-              {errorMessage}
-            </p>
+            <div className="rounded-xl border border-red-500/30 bg-red-950/40 px-3.5 py-2.5 text-xs text-red-200 space-y-2">
+              <p>{errorMessage}</p>
+              {suggestReload ? (
+                <button
+                  type="button"
+                  onClick={() => window.location.reload()}
+                  className="inline-flex items-center justify-center rounded-lg border border-red-400/40 bg-red-900/40 px-3 py-1.5 text-xs font-semibold text-white hover:bg-red-800/50 transition-colors"
+                >
+                  Recarregar página
+                </button>
+              ) : null}
+            </div>
           ) : null}
 
           <p className="text-xs text-[#8E9E92] leading-relaxed">
