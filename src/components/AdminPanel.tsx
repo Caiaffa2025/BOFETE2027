@@ -304,11 +304,11 @@ export function AdminPanel({
     }
 
     return (
-      <section className="max-w-md mx-auto rounded-3xl border border-[#1E3527] bg-[#0B1710] p-7 sm:p-8">
+      <section className="max-w-md mx-auto rounded-2xl sm:rounded-3xl border border-[#1E3527] bg-[#0B1710] p-5 sm:p-8">
         <div className="mx-auto h-14 w-14 rounded-2xl border border-[#243B2E] bg-[#102017] flex items-center justify-center text-[#F2B705]">
           <KeyRound className="h-6 w-6" />
         </div>
-        <h2 className="mt-5 text-center font-display text-3xl font-bold text-[#F5F2E9]">
+        <h2 className="mt-5 text-center font-display text-2xl sm:text-3xl font-bold text-[#F5F2E9]">
           {needsSetup ? 'Cadastrar senha do admin' : 'Acesso do administrador'}
         </h2>
         <p className="mt-2 text-center text-sm text-[#A9B8AC] leading-relaxed">
@@ -382,7 +382,7 @@ export function AdminPanel({
           <button
             type="submit"
             disabled={passcodeSubmitting}
-            className="w-full min-h-[50px] rounded-xl bg-[#F2B705] px-5 py-3 text-sm font-bold text-[#06110A] hover:bg-[#FFD147] transition-colors flex items-center justify-center gap-2 disabled:opacity-50"
+            className="w-full min-h-[50px] rounded-xl bg-[#F2B705] px-5 py-3 text-sm font-bold text-[#06110A] hover:bg-[#FFD147] flex items-center justify-center gap-2 disabled:opacity-50"
           >
             {passcodeSubmitting ? (
               <Loader2 className="h-4 w-4 animate-spin" />
@@ -414,7 +414,7 @@ export function AdminPanel({
               type="button"
               onClick={() => void loadProtectedRecords()}
               disabled={loadingData}
-              className="min-h-[44px] rounded-xl border border-[#243B2E] bg-[#0B1710] px-4 py-2 text-xs font-medium text-[#D6E0D8] hover:border-[#F2B705]/40 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
+              className="min-h-[44px] rounded-xl border border-[#243B2E] bg-[#0B1710] px-4 py-2 text-xs font-medium text-[#D6E0D8] hover:border-[#F2B705]/40 flex items-center gap-2 whitespace-nowrap shrink-0"
             >
               <RefreshCw className={`h-3.5 w-3.5 ${loadingData ? 'animate-spin' : ''}`} />
               Atualizar
@@ -423,7 +423,7 @@ export function AdminPanel({
           <button
             type="button"
             onClick={() => void handleLockPanel()}
-            className="min-h-[44px] rounded-xl border border-[#243B2E] bg-[#102017] px-4 py-2 text-xs font-medium text-[#F2B705] hover:border-[#F2B705]/50 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0"
+            className="min-h-[44px] rounded-xl border border-[#243B2E] bg-[#102017] px-4 py-2 text-xs font-medium text-[#F2B705] hover:border-[#F2B705]/50 flex items-center gap-2 whitespace-nowrap shrink-0"
           >
             <Lock className="h-3.5 w-3.5" />
             Bloquear painel
@@ -444,22 +444,22 @@ export function AdminPanel({
       ) : null}
 
       {/* KPI summary */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4">
-        <div className="rounded-2xl border border-[#1E3527] bg-[#0B1710] p-5">
+      <div className="grid grid-cols-1 min-[400px]:grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4">
+        <div className="min-w-0 rounded-2xl border border-[#1E3527] bg-[#0B1710] p-4 sm:p-5">
           <p className="text-xs text-[#A9B8AC]">Total de votos</p>
           <p className="mt-2 font-mono-num text-3xl font-bold text-[#F2B705]">{totalVotes}</p>
         </div>
-        <div className="rounded-2xl border border-[#1E3527] bg-[#0B1710] p-5">
+        <div className="min-w-0 rounded-2xl border border-[#1E3527] bg-[#0B1710] p-4 sm:p-5">
           <p className="text-xs text-[#A9B8AC]">Rodada atual</p>
           <p className="mt-2 font-mono-num text-3xl font-bold text-[#F5F2E9]">#{config.round}</p>
         </div>
-        <div className="rounded-2xl border border-[#1E3527] bg-[#0B1710] p-5">
+        <div className="min-w-0 rounded-2xl border border-[#1E3527] bg-[#0B1710] p-4 sm:p-5">
           <p className="text-xs text-[#A9B8AC]">Situação</p>
           <p className="mt-2 text-lg font-bold text-[#F5F2E9]">
             {config.status === 'open' ? 'Aberta' : 'Encerrada'}
           </p>
         </div>
-        <div className="rounded-2xl border border-[#1E3527] bg-[#0B1710] p-5">
+        <div className="min-w-0 rounded-2xl border border-[#1E3527] bg-[#0B1710] p-4 sm:p-5">
           <p className="text-xs text-[#A9B8AC]">Gravados no sistema (total)</p>
           <p className="mt-2 font-mono-num text-3xl font-bold text-[#F5F2E9]">
             {allRoundsVotes}
@@ -468,15 +468,15 @@ export function AdminPanel({
       </div>
 
       {/* Controls & Exports */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-4">
-        <div className="lg:col-span-8 rounded-2xl border border-[#1E3527] bg-[#0B1710] p-5">
+      <div className="grid grid-cols-1 md:grid-cols-12 gap-4">
+        <div className="md:col-span-7 lg:col-span-8 min-w-0 rounded-2xl border border-[#1E3527] bg-[#0B1710] p-4 sm:p-5">
           <h3 className="text-sm font-semibold text-[#F5F2E9] mb-4">Ações da votação</h3>
-          <div className="flex flex-wrap gap-3">
+          <div className="grid grid-cols-1 sm:flex sm:flex-wrap gap-2.5 sm:gap-3">
             <button
               type="button"
               onClick={() => void handleToggleStatus()}
               disabled={busyAction !== null}
-              className={`min-h-[46px] rounded-xl px-5 py-2.5 text-sm font-semibold transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-50 ${
+              className={`min-h-[46px] rounded-xl px-5 py-2.5 text-sm font-semibold flex items-center justify-center sm:justify-start gap-2 whitespace-nowrap disabled:opacity-50 ${
                 config.status === 'open'
                   ? 'bg-[#F2B705] text-[#06110A] hover:bg-[#FFD147]'
                   : 'bg-[#1D8C48] text-white hover:bg-[#23A656]'
@@ -484,12 +484,12 @@ export function AdminPanel({
             >
               {config.status === 'open' ? (
                 <>
-                  <Square className="h-4 w-4" />
+                  <Square className="h-4 w-4 shrink-0" />
                   Encerrar votação
                 </>
               ) : (
                 <>
-                  <Play className="h-4 w-4" />
+                  <Play className="h-4 w-4 shrink-0" />
                   Reabrir votação
                 </>
               )}
@@ -499,16 +499,16 @@ export function AdminPanel({
               type="button"
               onClick={() => void handleToggleHide()}
               disabled={busyAction !== null}
-              className="min-h-[46px] rounded-xl border border-[#243B2E] bg-[#102017] px-5 py-2.5 text-sm font-medium text-[#F5F2E9] hover:border-[#F2B705]/50 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
+              className="min-h-[46px] rounded-xl border border-[#243B2E] bg-[#102017] px-5 py-2.5 text-sm font-medium text-[#F5F2E9] hover:border-[#F2B705]/50 flex items-center justify-center sm:justify-start gap-2 whitespace-nowrap disabled:opacity-50"
             >
               {config.hideResultsUntilClosed ? (
                 <>
-                  <Eye className="h-4 w-4 text-[#F2B705]" />
+                  <Eye className="h-4 w-4 shrink-0 text-[#F2B705]" />
                   Mostrar resultados agora
                 </>
               ) : (
                 <>
-                  <EyeOff className="h-4 w-4 text-[#F2B705]" />
+                  <EyeOff className="h-4 w-4 shrink-0 text-[#F2B705]" />
                   Ocultar até encerrar
                 </>
               )}
@@ -521,42 +521,42 @@ export function AdminPanel({
                 setResetModalOpen(true);
               }}
               disabled={busyAction !== null}
-              className="min-h-[46px] rounded-xl border border-red-500/35 bg-red-950/25 px-5 py-2.5 text-sm font-medium text-red-200 hover:bg-red-950/50 transition-colors flex items-center gap-2 whitespace-nowrap shrink-0 disabled:opacity-50"
+              className="min-h-[46px] rounded-xl border border-red-500/35 bg-red-950/25 px-5 py-2.5 text-sm font-medium text-red-200 hover:bg-red-950/50 flex items-center justify-center sm:justify-start gap-2 whitespace-nowrap disabled:opacity-50"
             >
-              <RotateCcw className="h-4 w-4" />
+              <RotateCcw className="h-4 w-4 shrink-0" />
               Reiniciar votação
             </button>
           </div>
         </div>
 
-        <div className="lg:col-span-4 rounded-2xl border border-[#1E3527] bg-[#0B1710] p-5">
+        <div className="md:col-span-5 lg:col-span-4 min-w-0 rounded-2xl border border-[#1E3527] bg-[#0B1710] p-4 sm:p-5">
           <h3 className="text-sm font-semibold text-[#F5F2E9] mb-4 flex items-center gap-2">
             <Download className="h-4 w-4 text-[#F2B705]" />
             Exportar resultado
           </h3>
-          <div className="grid grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 min-[360px]:grid-cols-3 gap-2">
             <button
               type="button"
               onClick={handleExportPdf}
-              className="min-h-[46px] rounded-xl border border-[#243B2E] bg-[#102017] px-2 py-2.5 text-xs font-medium text-[#F5F2E9] hover:border-[#F2B705]/50 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+              className="min-h-[46px] min-w-0 rounded-xl border border-[#243B2E] bg-[#102017] px-2 py-2.5 text-xs font-medium text-[#F5F2E9] hover:border-[#F2B705]/50 flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
-              <FileText className="h-3.5 w-3.5 text-[#F2B705]" />
+              <FileText className="h-3.5 w-3.5 shrink-0 text-[#F2B705]" />
               PDF
             </button>
             <button
               type="button"
               onClick={() => void handleExportExcel()}
-              className="min-h-[46px] rounded-xl border border-[#243B2E] bg-[#102017] px-2 py-2.5 text-xs font-medium text-[#F5F2E9] hover:border-[#F2B705]/50 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+              className="min-h-[46px] min-w-0 rounded-xl border border-[#243B2E] bg-[#102017] px-2 py-2.5 text-xs font-medium text-[#F5F2E9] hover:border-[#F2B705]/50 flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
-              <FileSpreadsheet className="h-3.5 w-3.5 text-[#F2B705]" />
+              <FileSpreadsheet className="h-3.5 w-3.5 shrink-0 text-[#F2B705]" />
               Excel
             </button>
             <button
               type="button"
               onClick={handleDownloadBackup}
-              className="min-h-[46px] rounded-xl border border-[#243B2E] bg-[#102017] px-2 py-2.5 text-xs font-medium text-[#F5F2E9] hover:border-[#F2B705]/50 transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+              className="min-h-[46px] min-w-0 rounded-xl border border-[#243B2E] bg-[#102017] px-2 py-2.5 text-xs font-medium text-[#F5F2E9] hover:border-[#F2B705]/50 flex items-center justify-center gap-1.5 whitespace-nowrap"
             >
-              <Download className="h-3.5 w-3.5 text-[#F2B705]" />
+              <Download className="h-3.5 w-3.5 shrink-0 text-[#F2B705]" />
               Backup
             </button>
           </div>
@@ -564,13 +564,13 @@ export function AdminPanel({
       </div>
 
       {/* Private Participants & Audit History (protected by strict Firestore PII rules) */}
-      <div className="rounded-3xl border border-[#1E3527] bg-[#0B1710] p-5 sm:p-6">
+      <div className="min-w-0 rounded-2xl sm:rounded-3xl border border-[#1E3527] bg-[#0B1710] p-4 sm:p-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-[#1B2F23] pb-4">
-          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#07100B] border border-[#1B2F23] w-fit">
+          <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#07100B] border border-[#1B2F23] w-full sm:w-fit">
             <button
               type="button"
               onClick={() => setSubTab('participants')}
-              className={`min-h-[40px] px-4 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 whitespace-nowrap ${
+              className={`min-h-[42px] flex-1 sm:flex-none justify-center px-4 rounded-lg text-xs font-semibold flex items-center gap-2 whitespace-nowrap ${
                 subTab === 'participants'
                   ? 'bg-[#173022] text-[#F2B705]'
                   : 'text-[#A9B8AC] hover:text-[#F5F2E9]'
@@ -582,7 +582,7 @@ export function AdminPanel({
             <button
               type="button"
               onClick={() => setSubTab('history')}
-              className={`min-h-[40px] px-4 rounded-lg text-xs font-semibold transition-colors flex items-center gap-2 whitespace-nowrap ${
+              className={`min-h-[42px] flex-1 sm:flex-none justify-center px-4 rounded-lg text-xs font-semibold flex items-center gap-2 whitespace-nowrap ${
                 subTab === 'history'
                   ? 'bg-[#173022] text-[#F2B705]'
                   : 'text-[#A9B8AC] hover:text-[#F5F2E9]'
@@ -602,14 +602,14 @@ export function AdminPanel({
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Buscar nome ou telefone..."
-                  className="min-h-[40px] w-full sm:w-56 rounded-xl border border-[#243B2E] bg-[#060D09] pl-9 pr-3 text-xs text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none"
+                  className="min-h-[42px] w-full sm:w-56 rounded-xl border border-[#243B2E] bg-[#060D09] pl-9 pr-3 text-xs text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none"
                 />
               </div>
-              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#07100B] border border-[#1B2F23]">
+              <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#07100B] border border-[#1B2F23] w-full sm:w-auto">
                 <button
                   type="button"
                   onClick={() => setRoundFilter('current')}
-                  className={`min-h-[34px] px-3 rounded-lg text-xs font-medium whitespace-nowrap ${
+                  className={`min-h-[36px] flex-1 sm:flex-none px-3 rounded-lg text-xs font-medium whitespace-nowrap ${
                     roundFilter === 'current' ? 'bg-[#173022] text-[#F2B705]' : 'text-[#A9B8AC]'
                   }`}
                 >
@@ -618,7 +618,7 @@ export function AdminPanel({
                 <button
                   type="button"
                   onClick={() => setRoundFilter('all')}
-                  className={`min-h-[34px] px-3 rounded-lg text-xs font-medium whitespace-nowrap ${
+                  className={`min-h-[36px] flex-1 sm:flex-none px-3 rounded-lg text-xs font-medium whitespace-nowrap ${
                     roundFilter === 'all' ? 'bg-[#173022] text-[#F2B705]' : 'text-[#A9B8AC]'
                   }`}
                 >
@@ -644,7 +644,7 @@ export function AdminPanel({
               type="button"
               onClick={() => void handleOwnerSignIn()}
               disabled={busyAction === 'owner'}
-              className="min-h-[44px] rounded-xl border border-[#2C4B38] bg-[#102017] px-5 py-2.5 text-xs font-semibold text-[#F2B705] hover:border-[#F2B705]/50 transition-colors"
+              className="min-h-[44px] rounded-xl border border-[#2C4B38] bg-[#102017] px-5 py-2.5 text-xs font-semibold text-[#F2B705] hover:border-[#F2B705]/50"
             >
               {busyAction === 'owner'
                 ? 'Conectando...'
@@ -663,8 +663,8 @@ export function AdminPanel({
                   Votação secreta: esta lista confirma apenas quem já votou, sem revelar em quem
                   cada pessoa votou.
                 </p>
-                <div className="mt-3 overflow-x-auto">
-                  <table className="w-full text-left border-collapse min-w-[520px]">
+                <div className="mt-3 overflow-x-auto -mx-4 px-4 sm:mx-0 sm:px-0">
+                  <table className="w-full text-left border-collapse min-w-[540px]">
                     <thead>
                       <tr className="border-b border-[#1E3527] text-xs font-medium text-[#8FA294]">
                         <th className="py-3 pr-4">Participante</th>
@@ -676,16 +676,16 @@ export function AdminPanel({
                     </thead>
                     <tbody className="divide-y divide-[#15261C] text-sm">
                       {filteredParticipants.map((p) => (
-                        <tr key={p.id} className="hover:bg-[#0F1F15] transition-colors">
+                        <tr key={p.id} className="hover:bg-[#0F1F15]">
                           <td className="py-3 pr-4 font-medium text-[#F5F2E9]">{p.fullName}</td>
-                          <td className="py-3 pr-4 font-mono-num text-xs text-[#C7D2C9]">
+                          <td className="py-3 pr-4 font-mono-num text-xs text-[#C7D2C9] whitespace-nowrap">
                             {p.whatsapp ? formatWhatsAppInput(p.whatsapp) : '—'}
                           </td>
-                          <td className="py-3 pr-4 text-xs font-semibold text-[#6EE7A0]">
+                          <td className="py-3 pr-4 text-xs font-semibold text-[#6EE7A0] whitespace-nowrap">
                             Voto oculto registrado
                           </td>
                           <td className="py-3 pr-4 font-mono-num text-xs text-[#A9B8AC]">#{p.round}</td>
-                          <td className="py-3 font-mono-num text-xs text-[#A9B8AC]">
+                          <td className="py-3 font-mono-num text-xs text-[#A9B8AC] whitespace-nowrap">
                             {formatTimestampPtBR(p.votedAt)}
                           </td>
                         </tr>
@@ -699,7 +699,7 @@ export function AdminPanel({
               <button
                 type="button"
                 onClick={() => void handleOwnerSignOut()}
-                className="text-xs text-[#7E9284] hover:text-[#F5F2E9] transition-colors"
+                className="min-h-[40px] px-2 text-xs text-[#7E9284] hover:text-[#F5F2E9]"
               >
                 Ocultar lista privada
               </button>
@@ -734,13 +734,13 @@ export function AdminPanel({
       {/* Reset confirmation dialog */}
       {resetModalOpen ? (
         <div
-          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-4"
+          className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-0 sm:p-4"
           role="dialog"
           aria-modal="true"
           aria-labelledby="reset-dialog-title"
         >
-          <div className="w-full max-w-md rounded-2xl border border-red-500/35 bg-[#0B1710] p-6">
-            <h3 id="reset-dialog-title" className="font-display text-3xl font-bold text-[#F5F2E9]">
+          <div className="w-full max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-red-500/35 bg-[#0B1710] p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))]">
+            <h3 id="reset-dialog-title" className="font-display text-2xl sm:text-3xl font-bold text-[#F5F2E9]">
               Reiniciar votação?
             </h3>
             <p className="mt-2 text-sm text-[#C7D2C9] leading-relaxed">
@@ -762,7 +762,7 @@ export function AdminPanel({
               placeholder="REINICIAR"
               className="w-full min-h-[46px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-sm text-[#F5F2E9] focus:border-red-400 focus:outline-none"
             />
-            <div className="mt-5 grid grid-cols-2 gap-3">
+            <div className="mt-5 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
               <button
                 type="button"
                 onClick={() => setResetModalOpen(false)}
@@ -777,7 +777,7 @@ export function AdminPanel({
                 disabled={
                   resetConfirmText.trim().toUpperCase() !== 'REINICIAR' || busyAction === 'reset'
                 }
-                className="min-h-[46px] rounded-xl bg-red-600 text-sm font-bold text-white hover:bg-red-500 disabled:opacity-40 transition-colors"
+                className="min-h-[46px] rounded-xl bg-red-600 text-sm font-bold text-white hover:bg-red-500 disabled:opacity-40"
               >
                 {busyAction === 'reset' ? 'Reiniciando...' : 'Confirmar reinício'}
               </button>

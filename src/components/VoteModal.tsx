@@ -53,7 +53,7 @@ export function VoteModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/75 backdrop-blur-sm p-0 sm:p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/80 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="vote-modal-title"
@@ -64,7 +64,7 @@ export function VoteModal({
       <form
         onSubmit={handleSubmit}
         noValidate
-        className="w-full sm:max-w-md rounded-t-3xl sm:rounded-2xl border border-[#243B2E] bg-[#0B1710] p-6 shadow-2xl"
+        className="w-full sm:max-w-md max-h-[90vh] overflow-y-auto rounded-t-3xl sm:rounded-2xl border border-[#243B2E] bg-[#0B1710] p-5 sm:p-6 pb-[max(1.5rem,env(safe-area-inset-bottom))] shadow-2xl"
       >
         <div className="mx-auto mb-4 h-1.5 w-10 rounded-full bg-[#243B2E] sm:hidden" />
 
@@ -168,7 +168,7 @@ export function VoteModal({
           <button
             type="submit"
             disabled={submitting}
-            className="min-h-[48px] rounded-xl bg-[#F2B705] px-4 text-sm font-bold text-[#06110A] hover:bg-[#FFD147] active:scale-[0.98] transition-all flex items-center justify-center gap-2 disabled:opacity-45 disabled:hover:bg-[#F2B705]"
+            className="min-h-[48px] rounded-xl bg-[#F2B705] px-4 text-sm font-bold text-[#06110A] hover:bg-[#FFD147] flex items-center justify-center gap-2 disabled:opacity-45 disabled:hover:bg-[#F2B705]"
           >
             {submitting ? (
               <>

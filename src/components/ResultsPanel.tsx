@@ -25,7 +25,7 @@ export function ResultsPanel({
     <section
       id="apuracao"
       aria-label="Apuração em tempo real"
-      className="rounded-3xl border border-[#1E3527] bg-[#0B1710] p-6 sm:p-8"
+      className="rounded-2xl sm:rounded-3xl border border-[#1E3527] bg-[#0B1710] p-5 sm:p-8"
     >
       <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4 border-b border-[#1B2F23] pb-6">
         <div>
@@ -100,14 +100,14 @@ export function ResultsPanel({
             {ranking.map((candidate) => (
               <li
                 key={candidate.id}
-                className={`rounded-2xl border p-4 transition-colors ${
+                className={`rounded-2xl border p-4 ${
                   candidate.isLeader && totalVotes > 0
                     ? 'border-[#F2B705]/45 bg-[#112116]'
                     : 'border-[#1B2F23] bg-[#08120C]'
                 }`}
               >
-                <div className="flex items-center justify-between gap-3">
-                  <div className="flex items-baseline gap-3 min-w-0">
+                <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-3">
+                  <div className="flex items-baseline gap-2.5 sm:gap-3 min-w-0">
                     <span
                       className={`font-mono-num text-sm font-bold shrink-0 ${
                         candidate.isLeader && totalVotes > 0 ? 'text-[#F2B705]' : 'text-[#829688]'
@@ -127,11 +127,11 @@ export function ResultsPanel({
                     ) : null}
                   </div>
 
-                  <div className="flex items-baseline gap-3 shrink-0 font-mono-num">
+                  <div className="flex items-baseline gap-2.5 sm:gap-3 shrink-0 font-mono-num">
                     <span className="text-xs text-[#A9B8AC]">
                       {candidate.votes} {candidate.votes === 1 ? 'voto' : 'votos'}
                     </span>
-                    <span className="w-14 text-right text-base font-bold text-[#F5F2E9]">
+                    <span className="w-12 sm:w-14 text-right text-sm sm:text-base font-bold text-[#F5F2E9]">
                       {candidate.percentage.toFixed(1)}%
                     </span>
                   </div>
@@ -139,11 +139,11 @@ export function ResultsPanel({
 
                 <div className="mt-3 h-2.5 w-full rounded-full bg-[#13241A] overflow-hidden">
                   <div
-                    className={`h-full origin-left rounded-full transition-transform duration-500 ease-out ${
+                    className={`h-full rounded-full ${
                       candidate.isLeader && totalVotes > 0 ? 'bg-[#F2B705]' : 'bg-[#2E7D4A]'
                     }`}
                     style={{
-                      transform: `scaleX(${Math.max(0, Math.min(1, candidate.percentage / 100))})`,
+                      width: `${Math.max(0, Math.min(100, candidate.percentage))}%`,
                     }}
                   />
                 </div>

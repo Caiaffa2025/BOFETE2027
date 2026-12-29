@@ -18,20 +18,20 @@ export function OfficialResult({ ranking, totalVotes, round }: OfficialResultPro
   return (
     <section
       aria-label="Resultado Oficial BOFETE 2027"
-      className="rounded-3xl border border-[#F2B705]/35 bg-gradient-to-br from-[#0F2418] via-[#09150E] to-[#171206] overflow-hidden ember-ring"
+      className="rounded-2xl sm:rounded-3xl border border-[#F2B705]/35 bg-gradient-to-br from-[#0F2418] via-[#09150E] to-[#171206] overflow-hidden ember-ring"
     >
-      <div className="grid grid-cols-1 lg:grid-cols-12 items-stretch">
-        <div className="relative lg:col-span-5 min-h-[260px] lg:min-h-[380px] bg-[#060B08]">
+      <div className="grid grid-cols-1 md:grid-cols-12 items-stretch">
+        <div className="relative md:col-span-5 min-h-[220px] sm:min-h-[260px] md:min-h-[360px] bg-[#060B08]">
           <BbqImage
             src={TROPHY_IMG}
             alt="Troféu dourado do Churrasqueiro Oficial de Bofete 2027"
             className="h-full w-full object-cover"
             fallbackLabel="Troféu Oficial"
           />
-          <div className="absolute inset-0 bg-gradient-to-t from-[#09150E] via-[#09150E]/20 to-transparent lg:bg-gradient-to-r lg:from-transparent lg:via-[#09150E]/20 lg:to-[#09150E]" />
+          <div className="absolute inset-0 bg-gradient-to-t from-[#09150E] via-[#09150E]/20 to-transparent md:bg-gradient-to-r md:from-transparent md:via-[#09150E]/20 md:to-[#09150E]" />
         </div>
 
-        <div className="lg:col-span-7 p-6 sm:p-10 flex flex-col justify-center">
+        <div className="md:col-span-7 p-5 sm:p-8 lg:p-10 flex flex-col justify-center min-w-0">
           <p className="text-xs font-medium text-[#F2B705] flex items-center gap-2">
             <Trophy className="h-4 w-4 shrink-0" />
             <span>RESULTADO OFICIAL — BOFETE 2027 · Rodada {round}</span>
@@ -129,10 +129,10 @@ export function OfficialResult({ ranking, totalVotes, round }: OfficialResultPro
                   </div>
                   <div className="h-2 w-full rounded-full bg-[#13241A] overflow-hidden">
                     <div
-                      className={`h-full origin-left rounded-full transition-transform duration-500 ease-out ${
+                      className={`h-full rounded-full ${
                         item.isLeader ? 'bg-[#F2B705]' : 'bg-[#2C6B43]'
                       }`}
-                      style={{ transform: `scaleX(${Math.max(0, Math.min(1, item.percentage / 100))})` }}
+                      style={{ width: `${Math.max(0, Math.min(100, item.percentage))}%` }}
                     />
                   </div>
                 </li>

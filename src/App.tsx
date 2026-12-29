@@ -34,6 +34,8 @@ import { OfficialResult } from './components/OfficialResult';
 import { ResultsPanel } from './components/ResultsPanel';
 import { ShareModal } from './components/ShareModal';
 import { AdminPanel } from './components/AdminPanel';
+import { FireworksCanvas } from './components/FireworksCanvas';
+import { BbqMascotStage } from './components/BbqMascotStage';
 import {
   playEmberSpark,
   playEmberTap,
@@ -74,6 +76,7 @@ export default function App() {
   const [voteError, setVoteError] = useState<string | null>(null);
   const [shareOpen, setShareOpen] = useState(false);
   const [soundOn, setSoundOn] = useState(true);
+  const [fireworkSalvo, setFireworkSalvo] = useState(0);
 
   const isFirebaseOwner = Boolean(
     firebaseUser?.emailVerified && firebaseUser.email === BOOTSTRAP_ADMIN_EMAIL,
@@ -239,7 +242,7 @@ export default function App() {
       setMyVote(result.vote);
       setSelectedCandidate(null);
       setActiveTab('results');
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      window.scrollTo(0, 0);
     } catch {
       playSoftError();
       setVoteError('Erro de conexão ao registrar seu voto. Tente novamente.');
@@ -252,19 +255,20 @@ export default function App() {
     playEmberSpark();
     setActiveTab('vote');
     window.setTimeout(() => {
-      document.getElementById('lista-candidatos')?.scrollIntoView({ behavior: 'smooth' });
-    }, 60);
+      document.getElementById('lista-candidatos')?.scrollIntoView();
+    }, 0);
   };
 
   return (
-    <div className="min-h-screen bg-[#060B08] text-[#F5F2E9] pb-24 md:pb-12">
+    <div className="min-h-screen w-full overflow-x-hidden bg-[#060B08] text-[#F5F2E9] pb-24 md:pb-12">
+      <FireworksCanvas active={activeTab === 'vote'} salvoTrigger={fireworkSalvo} />
       {/* Top Bar */}
-      <header className="sticky top-0 z-30 h-14 border-b border-[#192C21] bg-[#060B08]/90 backdrop-blur-md">
-        <div className="mx-auto flex h-full max-w-6xl items-center justify-between gap-8 px-4 sm:px-6">
+      <header className="w-full border-b border-[#192C21] bg-[#060B08]">
+        <div className="mx-auto flex h-14 sm:h-16 max-w-6xl items-center justify-between gap-3 sm:gap-6 md:gap-8 px-4 sm:px-6 lg:px-8">
           <button
             type="button"
             onClick={() => switchTab('vote')}
-            className="font-display text-2xl font-extrabold tracking-wide text-[#F2B705] whitespace-nowrap shrink-0"
+            className="font-display text-xl sm:text-2xl font-extrabold tracking-wide text-[#F2B705] whitespace-nowrap shrink-0"
           >
             BOFETE 2027
           </button>
@@ -321,7 +325,7 @@ export default function App() {
         </div>
       </header>
 
-      <main className="mx-auto max-w-6xl px-4 sm:px-6 pt-6 sm:pt-8 space-y-8">
+      <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 lg:pt-8 space-y-6 sm:space-y-8">
         {activeTab === 'vote' ? (
           <>
             {isClosed && config ? (
@@ -332,18 +336,18 @@ export default function App() {
               />
             ) : null}
 
-            {/* Cinematic BBQ Hero */}
-            <section className="relative rounded-3xl overflow-hidden border border-[#1E3527] bg-[#09150E]">
+            {/* Static Responsive BBQ Hero */}
+            <section className="relative rounded-2xl sm:rounded-3xl overflow-hidden border border-[#1E3527] bg-[#09150E]">
               <div className="absolute inset-0">
                 <BbqImage
                   src={HERO_IMG}
                   alt="Churrasqueira com picanha dourando na brasa em Bofete"
                   className="h-full w-full object-cover object-center"
                 />
-                <div className="absolute inset-0 bg-gradient-to-t from-[#060B08] via-[#060B08]/75 to-[#060B08]/45 sm:bg-gradient-to-r sm:from-[#060B08]/95 sm:via-[#060B08]/75 sm:to-[#060B08]/35" />
+                <div className="absolute inset-0 bg-gradient-to-t from-[#060B08] via-[#060B08]/78 to-[#060B08]/45 sm:bg-gradient-to-r sm:from-[#060B08]/95 sm:via-[#060B08]/75 sm:to-[#060B08]/35" />
               </div>
 
-              <div className="relative px-6 py-10 sm:px-10 sm:py-14 lg:py-16 max-w-2xl">
+              <div className="relative px-5 py-8 sm:px-8 sm:py-12 lg:px-10 lg:py-16 max-w-2xl">
                 <p className="text-xs font-medium text-[#F2B705] flex flex-wrap items-center gap-2">
                   <span>{isClosed ? 'Votação encerrada' : 'Votação aberta'}</span>
                   <span aria-hidden="true">·</span>
@@ -359,7 +363,7 @@ export default function App() {
                   ) : null}
                 </p>
 
-                <h1 className="mt-3 font-display text-4xl sm:text-6xl font-extrabold leading-[0.98] text-[#F5F2E9] text-balance">
+                <h1 className="mt-3 font-display text-3xl min-[400px]:text-4xl sm:text-5xl lg:text-6xl font-extrabold leading-[0.98] text-[#F5F2E9] text-balance">
                   🥩 BOFETE 2027 🔥
                   <span className="block text-[#F2B705] mt-1">CHURRASQUEIRO OFICIAL</span>
                 </h1>
@@ -368,14 +372,14 @@ export default function App() {
                   QUEM SERÁ O MAIS VOTADO PARA SER O CHURRASQUEIRO OFICIAL DE BOFETE?
                 </p>
 
-                <div className="mt-7 flex flex-col sm:flex-row gap-3">
+                <div className="mt-6 sm:mt-7 flex flex-col sm:flex-row gap-3">
                   {!isClosed ? (
                     <button
                       type="button"
                       onClick={jumpToCandidates}
-                      className="min-h-[50px] rounded-xl bg-[#F2B705] px-7 py-3 text-sm font-bold text-[#06110A] hover:bg-[#FFD147] active:scale-[0.98] transition-all flex items-center justify-center gap-2 whitespace-nowrap"
+                      className="min-h-[50px] rounded-xl bg-[#F2B705] px-6 sm:px-7 py-3 text-sm font-bold text-[#06110A] hover:bg-[#FFD147] flex items-center justify-center gap-2 whitespace-nowrap"
                     >
-                      <Vote className="h-4 w-4" />
+                      <Vote className="h-4 w-4 shrink-0" />
                       Votar agora
                     </button>
                   ) : null}
@@ -383,19 +387,27 @@ export default function App() {
                     href={getWhatsAppShareUrl()}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[50px] rounded-xl border border-[#2C4B38] bg-[#0B1C12]/90 px-6 py-3 text-sm font-semibold text-[#F5F2E9] hover:border-[#F2B705]/60 transition-colors flex items-center justify-center gap-2 whitespace-nowrap"
+                    className="min-h-[50px] rounded-xl border border-[#2C4B38] bg-[#0B1C12]/90 px-5 sm:px-6 py-3 text-sm font-semibold text-[#F5F2E9] hover:border-[#F2B705]/60 flex items-center justify-center gap-2 whitespace-nowrap"
                   >
-                    <MessageCircle className="h-4 w-4 text-[#F2B705]" />
-                    COMPARTILHAR NO WHATSAPP
+                    <MessageCircle className="h-4 w-4 text-[#F2B705] shrink-0" />
+                    <span className="truncate">COMPARTILHAR NO WHATSAPP</span>
                   </a>
                 </div>
               </div>
             </section>
 
+            {/* Walking BBQ Mascot + Sign + Fireworks Trigger */}
+            <BbqMascotStage
+              onLaunchFireworks={() => {
+                playEmberSpark();
+                setFireworkSalvo((prev) => prev + 1);
+              }}
+            />
+
             {/* Voter Identification & Candidates */}
             {!isClosed ? (
-              <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-                <section className="lg:col-span-4 rounded-3xl border border-[#1E3527] bg-[#0B1710] p-6">
+              <div className="grid grid-cols-1 md:grid-cols-12 gap-5 sm:gap-6 items-start">
+                <section className="md:col-span-5 lg:col-span-4 min-w-0 rounded-2xl sm:rounded-3xl border border-[#1E3527] bg-[#0B1710] p-5 sm:p-6">
                   <p className="text-xs font-medium text-[#F2B705]">Passo 1 · Identificação</p>
                   <h2 className="mt-1 font-display text-3xl font-bold text-[#F5F2E9] leading-none">
                     Seus dados
@@ -473,8 +485,8 @@ export default function App() {
                 </section>
 
                 {/* The 5 Candidates */}
-                <section id="lista-candidatos" className="lg:col-span-8 space-y-4">
-                  <div className="flex items-end justify-between gap-4">
+                <section id="lista-candidatos" className="md:col-span-7 lg:col-span-8 min-w-0 space-y-4">
+                  <div className="flex flex-wrap items-end justify-between gap-3">
                     <div>
                       <p className="text-xs font-medium text-[#F2B705]">Passo 2 · Escolha única</p>
                       <h2 className="mt-1 font-display text-3xl sm:text-4xl font-bold text-[#F5F2E9] leading-none">
@@ -495,17 +507,21 @@ export default function App() {
                       const votesCount = stats?.votes ?? 0;
                       const pct = stats?.percentage ?? 0;
                       const isLeader = Boolean(stats?.isLeader && safeTally.totalVotes > 0);
+                      const isOddLast =
+                        candidates.length % 2 === 1 && index === candidates.length - 1;
                       return (
                         <article
                           key={candidate.id}
-                          className={`rounded-2xl border p-5 flex flex-col justify-between gap-4 transition-colors ${
+                          className={`min-w-0 rounded-2xl border p-5 flex flex-col justify-between gap-4 ${
+                            isOddLast ? 'sm:col-span-2' : ''
+                          } ${
                             isLeader && !hideResultsForVisitor
                               ? 'border-[#F2B705]/40 bg-[#0F1F16]'
-                              : 'border-[#1E3527] bg-[#0B1710] hover:border-[#2F4F3C]'
+                              : 'border-[#1E3527] bg-[#0B1710]'
                           }`}
                         >
                           <div className="flex items-start justify-between gap-3">
-                            <div>
+                            <div className="min-w-0">
                               <span className="font-mono-num text-xs text-[#F2B705]">
                                 0{index + 1}.
                                 {!hideResultsForVisitor && isLeader
@@ -514,7 +530,7 @@ export default function App() {
                                     : ' · Líder'
                                   : ''}
                               </span>
-                              <h3 className="mt-1 font-display text-4xl font-bold text-[#F5F2E9] leading-none">
+                              <h3 className="mt-1 font-display text-3xl sm:text-4xl font-bold text-[#F5F2E9] leading-none truncate">
                                 {candidate.name}
                               </h3>
                               <p className="mt-2 text-sm text-[#A9B8AC]">{candidate.specialty}</p>
@@ -538,11 +554,11 @@ export default function App() {
                               </div>
                               <div className="h-1.5 w-full rounded-full bg-[#13241A] overflow-hidden">
                                 <div
-                                  className={`h-full origin-left rounded-full transition-transform duration-500 ease-out ${
+                                  className={`h-full rounded-full ${
                                     isLeader ? 'bg-[#F2B705]' : 'bg-[#2E7D4A]'
                                   }`}
                                   style={{
-                                    transform: `scaleX(${Math.max(0, Math.min(1, pct / 100))})`,
+                                    width: `${Math.max(0, Math.min(100, pct))}%`,
                                   }}
                                 />
                               </div>
@@ -557,12 +573,12 @@ export default function App() {
                               setVoteError(null);
                               setSelectedCandidate(candidate);
                             }}
-                            className={`w-full min-h-[50px] rounded-xl text-sm font-bold tracking-wide transition-all flex items-center justify-center gap-2 ${
+                            className={`w-full min-h-[50px] rounded-xl text-sm font-bold tracking-wide flex items-center justify-center gap-2 ${
                               myVote
                                 ? 'bg-[#122018] text-[#8FA294] border border-[#1E3527] cursor-not-allowed'
                                 : voteDisabled
                                   ? 'bg-[#122018] text-[#66786B] cursor-not-allowed'
-                                  : 'bg-[#F2B705] text-[#06110A] hover:bg-[#FFD147] active:scale-[0.98]'
+                                  : 'bg-[#F2B705] text-[#06110A] hover:bg-[#FFD147]'
                             }`}
                           >
                             {myVote ? (
@@ -682,13 +698,13 @@ export default function App() {
         )}
       </main>
 
-      <footer className="mx-auto max-w-6xl px-4 sm:px-6 mt-12 pt-6 border-t border-[#18291F] flex flex-col sm:flex-row items-center justify-between gap-3 text-xs text-[#7E9284]">
+      <footer className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 mt-10 sm:mt-12 pt-6 border-t border-[#18291F] flex flex-col sm:flex-row items-center justify-between gap-3 text-center sm:text-left text-xs text-[#7E9284]">
         <span>BOFETE 2027 · Eleição Oficial do Churrasqueiro</span>
-        <div className="flex items-center gap-5">
+        <div className="flex flex-wrap items-center justify-center gap-4 sm:gap-5">
           <button
             type="button"
             onClick={toggleSound}
-            className="inline-flex items-center gap-1.5 hover:text-[#F2B705] transition-colors whitespace-nowrap"
+            className="inline-flex items-center gap-1.5 hover:text-[#F2B705] whitespace-nowrap"
             aria-label={soundOn ? 'Silenciar efeitos sonoros' : 'Ativar efeitos sonoros'}
           >
             {soundOn ? <Volume2 className="h-3.5 w-3.5 text-[#F2B705]" /> : <VolumeX className="h-3.5 w-3.5" />}
@@ -700,7 +716,7 @@ export default function App() {
               playEmberTap();
               setShareOpen(true);
             }}
-            className="hover:text-[#F2B705] transition-colors whitespace-nowrap"
+            className="hover:text-[#F2B705] whitespace-nowrap"
           >
             Compartilhar link no WhatsApp
           </button>
@@ -709,12 +725,12 @@ export default function App() {
 
       <nav
         aria-label="Navegação principal"
-        className="md:hidden fixed bottom-0 left-0 right-0 z-40 h-14 border-t border-[#1A2E22] bg-[#060B08]/95 backdrop-blur-md grid grid-cols-3"
+        className="md:hidden fixed bottom-0 left-0 right-0 z-40 border-t border-[#1A2E22] bg-[#060B08] pb-[env(safe-area-inset-bottom)] grid grid-cols-3"
       >
         <button
           type="button"
           onClick={() => switchTab('vote')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+          className={`h-14 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
             activeTab === 'vote' ? 'text-[#F2B705]' : 'text-[#92A598]'
           }`}
         >
@@ -724,7 +740,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => switchTab('results')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+          className={`h-14 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
             activeTab === 'results' ? 'text-[#F2B705]' : 'text-[#92A598]'
           }`}
         >
@@ -734,7 +750,7 @@ export default function App() {
         <button
           type="button"
           onClick={() => switchTab('admin')}
-          className={`flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium transition-colors ${
+          className={`h-14 flex flex-col items-center justify-center gap-0.5 text-[11px] font-medium ${
             activeTab === 'admin' ? 'text-[#F2B705]' : 'text-[#92A598]'
           }`}
         >

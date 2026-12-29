@@ -12,15 +12,16 @@
     font-family: var(--font-sans);
     background-color: #060B08;
     color: #F5F2E9;
-    scroll-behavior: smooth;
+    overflow-x: hidden;
   }
 
   body {
+    min-height: 100vh;
     overflow-x: hidden;
+    background-color: #060B08;
     background-image:
-      radial-gradient(ellipse 80% 50% at 50% -10%, rgba(20, 83, 45, 0.28), transparent 65%),
-      radial-gradient(ellipse 60% 40% at 100% 100%, rgba(242, 183, 5, 0.06), transparent 60%);
-    background-attachment: fixed;
+      radial-gradient(ellipse 80% 45% at 50% -10%, rgba(20, 83, 45, 0.24), transparent 65%),
+      radial-gradient(ellipse 55% 35% at 100% 100%, rgba(242, 183, 5, 0.05), transparent 60%);
   }
 }
 
@@ -37,10 +38,181 @@
   box-shadow: 0 0 0 1px rgba(242, 183, 5, 0.22), 0 18px 40px -20px rgba(0, 0, 0, 0.85);
 }
 
-@media (prefers-reduced-motion: reduce) {
-  html {
-    scroll-behavior: auto;
+/* Landing page BBQ mascot animations */
+@keyframes bbq-patrol {
+  0% {
+    left: 2%;
+    transform: translateX(0%);
   }
+  46% {
+    left: 98%;
+    transform: translateX(-100%);
+  }
+  52% {
+    left: 98%;
+    transform: translateX(-100%);
+  }
+  96% {
+    left: 2%;
+    transform: translateX(0%);
+  }
+  100% {
+    left: 2%;
+    transform: translateX(0%);
+  }
+}
+
+@keyframes bbq-bob {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-3px);
+  }
+}
+
+@keyframes bbq-leg-left {
+  0%, 100% {
+    transform: rotate(-16deg);
+  }
+  50% {
+    transform: rotate(16deg);
+  }
+}
+
+@keyframes bbq-leg-right {
+  0%, 100% {
+    transform: rotate(16deg);
+  }
+  50% {
+    transform: rotate(-16deg);
+  }
+}
+
+@keyframes bbq-arm-flip {
+  0%, 100% {
+    transform: rotate(-10deg);
+  }
+  50% {
+    transform: rotate(14deg);
+  }
+}
+
+@keyframes bbq-sign-wave {
+  0%, 100% {
+    transform: rotate(-2.5deg);
+  }
+  50% {
+    transform: rotate(2.5deg);
+  }
+}
+
+@keyframes bbq-wheel-spin {
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes bbq-flame {
+  0%, 100% {
+    transform: scaleY(1) scaleX(1);
+    opacity: 0.95;
+  }
+  50% {
+    transform: scaleY(1.22) scaleX(0.9);
+    opacity: 1;
+  }
+}
+
+@keyframes bbq-smoke-rise {
+  0% {
+    transform: translateY(0px) translateX(0px) scale(0.75);
+    opacity: 0;
+  }
+  25% {
+    opacity: 0.55;
+  }
+  100% {
+    transform: translateY(-34px) translateX(10px) scale(1.45);
+    opacity: 0;
+  }
+}
+
+.bbq-walker {
+  position: relative;
+  display: inline-flex;
+  align-items: flex-end;
+  will-change: left, transform;
+  animation: bbq-patrol 16s ease-in-out infinite;
+}
+
+.bbq-body-bob {
+  animation: bbq-bob 0.55s ease-in-out infinite;
+}
+
+.bbq-leg-l {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: bbq-leg-left 0.55s ease-in-out infinite;
+}
+
+.bbq-leg-r {
+  transform-box: fill-box;
+  transform-origin: top center;
+  animation: bbq-leg-right 0.55s ease-in-out infinite;
+}
+
+.bbq-arm-grill {
+  transform-box: fill-box;
+  transform-origin: top left;
+  animation: bbq-arm-flip 0.9s ease-in-out infinite;
+}
+
+.bbq-sign-hold {
+  transform-origin: bottom center;
+  animation: bbq-sign-wave 1.8s ease-in-out infinite;
+}
+
+.bbq-wheel {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: bbq-wheel-spin 1.8s linear infinite;
+}
+
+.bbq-flame-1 {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: bbq-flame 0.45s ease-in-out infinite;
+}
+
+.bbq-flame-2 {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: bbq-flame 0.38s ease-in-out infinite 0.14s;
+}
+
+.bbq-smoke-1 {
+  animation: bbq-smoke-rise 2.4s ease-out infinite;
+}
+
+.bbq-smoke-2 {
+  animation: bbq-smoke-rise 2.4s ease-out infinite 0.8s;
+}
+
+.bbq-smoke-3 {
+  animation: bbq-smoke-rise 2.4s ease-out infinite 1.6s;
+}
+
+@media (max-width: 640px) {
+  .bbq-walker {
+    animation-duration: 11s;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
