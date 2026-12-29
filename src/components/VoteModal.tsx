@@ -99,12 +99,11 @@ export function VoteModal({
               id="modal-fullname"
               type="text"
               autoComplete="name"
-              autoFocus
               maxLength={100}
               value={fullName}
               onChange={(e) => onFullNameChange(e.target.value)}
               placeholder="Ex: João Carlos Silva"
-              className="w-full min-h-[48px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-sm text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25"
+              className="w-full min-h-[48px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-base sm:text-sm text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25"
             />
             {fullName.length > 0 && !nameValid ? (
               <p className="mt-1.5 text-xs text-amber-300">
@@ -126,7 +125,7 @@ export function VoteModal({
               value={whatsapp}
               onChange={(e) => onWhatsappChange(formatWhatsAppInput(e.target.value))}
               placeholder="(14) 99999-9999"
-              className="w-full min-h-[48px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-sm text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25 font-mono-num"
+              className="w-full min-h-[48px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-base sm:text-sm text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25 font-mono-num"
             />
             {whatsapp.length > 0 && !phoneValid ? (
               <p className="mt-1.5 text-xs text-amber-300">
@@ -156,7 +155,7 @@ export function VoteModal({
           </p>
         </div>
 
-        <div className="mt-6 grid grid-cols-2 gap-3">
+        <div className="mt-6 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
           <button
             type="button"
             onClick={onClose}

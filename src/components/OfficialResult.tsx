@@ -2,7 +2,7 @@ import { Trophy } from 'lucide-react';
 import type { RankedCandidate } from '../types';
 import { BbqImage } from './BbqImage';
 
-const TROPHY_IMG = '/src/assets/images/trofeu_churrasqueiro_1798559871914.jpg';
+import trophyImg from '../assets/images/trofeu_churrasqueiro_1798559871914.jpg';
 
 interface OfficialResultProps {
   ranking: RankedCandidate[];
@@ -23,7 +23,7 @@ export function OfficialResult({ ranking, totalVotes, round }: OfficialResultPro
       <div className="grid grid-cols-1 md:grid-cols-12 items-stretch">
         <div className="relative md:col-span-5 min-h-[220px] sm:min-h-[260px] md:min-h-[360px] bg-[#060B08]">
           <BbqImage
-            src={TROPHY_IMG}
+            src={trophyImg}
             alt="Troféu dourado do Churrasqueiro Oficial de Bofete 2027"
             className="h-full w-full object-cover"
             fallbackLabel="Troféu Oficial"
@@ -102,7 +102,7 @@ export function OfficialResult({ ranking, totalVotes, round }: OfficialResultPro
             <ol className="space-y-3">
               {ranking.map((item) => (
                 <li key={item.id} className="space-y-1.5">
-                  <div className="flex items-center justify-between gap-4 text-sm">
+                  <div className="flex flex-wrap items-center justify-between gap-2 sm:gap-4 text-sm">
                     <div className="flex items-baseline gap-3 min-w-0">
                       <span className="font-mono-num text-xs text-[#F2B705] w-6 shrink-0">
                         {item.rank}º

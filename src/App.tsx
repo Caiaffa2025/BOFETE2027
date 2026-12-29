@@ -46,10 +46,10 @@ import {
   unlockAudio,
 } from './utils/sounds';
 
-const HERO_IMG = '/src/assets/images/hero_churrasco_1798559870992.jpg';
-const BRASA_IMG = '/src/assets/images/brasa_carvao_1798559870895.jpg';
-const PICANHA_IMG = '/src/assets/images/picanha_corte_1798559871155.jpg';
-const FOGO_IMG = '/src/assets/images/fogo_churrasqueira_1798559872786.jpg';
+import heroImg from './assets/images/hero_churrasco_1798559870992.jpg';
+import brasaImg from './assets/images/brasa_carvao_1798559870895.jpg';
+import picanhaImg from './assets/images/picanha_corte_1798559871155.jpg';
+import fogoImg from './assets/images/fogo_churrasqueira_1798559872786.jpg';
 
 type ActiveTab = 'vote' | 'results' | 'admin';
 
@@ -298,7 +298,7 @@ export default function App() {
           <button
             type="button"
             onClick={() => switchTab('vote')}
-            className="font-display text-xl sm:text-2xl font-extrabold tracking-wide text-[#F2B705] whitespace-nowrap shrink-0"
+            className="font-display text-lg min-[360px]:text-xl sm:text-2xl font-extrabold tracking-wide text-[#F2B705] whitespace-nowrap shrink-0"
           >
             BOFETE 2027
           </button>
@@ -377,7 +377,7 @@ export default function App() {
             <section className="relative rounded-2xl sm:rounded-3xl overflow-hidden border border-[#1E3527] bg-[#09150E]">
               <div className="absolute inset-0">
                 <BbqImage
-                  src={HERO_IMG}
+                  src={heroImg}
                   alt="Churrasqueira com picanha dourando na brasa em Bofete"
                   className="h-full w-full object-cover object-center"
                 />
@@ -424,7 +424,7 @@ export default function App() {
                     href={getWhatsAppShareUrl()}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className="min-h-[50px] rounded-xl border border-[#2C4B38] bg-[#0B1C12]/90 px-5 sm:px-6 py-3 text-sm font-semibold text-[#F5F2E9] hover:border-[#F2B705]/60 flex items-center justify-center gap-2 whitespace-nowrap"
+                    className="min-h-[50px] min-w-0 rounded-xl border border-[#2C4B38] bg-[#0B1C12]/90 px-4 sm:px-6 py-3 text-xs min-[380px]:text-sm font-semibold text-[#F5F2E9] hover:border-[#F2B705]/60 flex items-center justify-center gap-2 text-center"
                   >
                     <MessageCircle className="h-4 w-4 text-[#F2B705] shrink-0" />
                     <span className="truncate">COMPARTILHAR NO WHATSAPP</span>
@@ -488,7 +488,7 @@ export default function App() {
                           value={fullName}
                           onChange={(e) => setFullName(e.target.value)}
                           placeholder="Seu nome e sobrenome"
-                          className="w-full min-h-[48px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-sm text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25"
+                          className="w-full min-h-[48px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-base sm:text-sm text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25"
                         />
                       </div>
 
@@ -508,7 +508,7 @@ export default function App() {
                           value={whatsapp}
                           onChange={(e) => setWhatsapp(formatWhatsAppInput(e.target.value))}
                           placeholder="(14) 99999-9999"
-                          className="w-full min-h-[48px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-sm text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25 font-mono-num"
+                          className="w-full min-h-[48px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-base sm:text-sm text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none focus:ring-2 focus:ring-[#F2B705]/25 font-mono-num"
                         />
                       </div>
 
@@ -649,7 +649,7 @@ export default function App() {
             >
               <figure className="relative overflow-hidden rounded-2xl border border-[#1E3527] aspect-[4/3]">
                 <BbqImage
-                  src={BRASA_IMG}
+                  src={brasaImg}
                   alt="Carvão em brasa aceso na churrasqueira"
                   className="h-full w-full object-cover"
                 />
@@ -660,7 +660,7 @@ export default function App() {
               </figure>
               <figure className="relative overflow-hidden rounded-2xl border border-[#1E3527] aspect-[4/3]">
                 <BbqImage
-                  src={PICANHA_IMG}
+                  src={picanhaImg}
                   alt="Picanha fatiada na tábua com sal grosso"
                   className="h-full w-full object-cover"
                 />
@@ -671,7 +671,7 @@ export default function App() {
               </figure>
               <figure className="relative overflow-hidden rounded-2xl border border-[#1E3527] aspect-[4/3]">
                 <BbqImage
-                  src={FOGO_IMG}
+                  src={fogoImg}
                   alt="Fogo alto assando carnes e linguiças na grelha"
                   className="h-full w-full object-cover"
                 />

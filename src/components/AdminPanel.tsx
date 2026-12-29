@@ -570,25 +570,25 @@ export function AdminPanel({
             <button
               type="button"
               onClick={() => setSubTab('participants')}
-              className={`min-h-[42px] flex-1 sm:flex-none justify-center px-4 rounded-lg text-xs font-semibold flex items-center gap-2 whitespace-nowrap ${
+              className={`min-h-[42px] flex-1 sm:flex-none justify-center px-2.5 sm:px-4 rounded-lg text-xs font-semibold flex items-center gap-1.5 sm:gap-2 whitespace-nowrap ${
                 subTab === 'participants'
                   ? 'bg-[#173022] text-[#F2B705]'
                   : 'text-[#A9B8AC] hover:text-[#F5F2E9]'
               }`}
             >
-              <Users className="h-3.5 w-3.5" />
+              <Users className="h-3.5 w-3.5 shrink-0" />
               Participantes
             </button>
             <button
               type="button"
               onClick={() => setSubTab('history')}
-              className={`min-h-[42px] flex-1 sm:flex-none justify-center px-4 rounded-lg text-xs font-semibold flex items-center gap-2 whitespace-nowrap ${
+              className={`min-h-[42px] flex-1 sm:flex-none justify-center px-2.5 sm:px-4 rounded-lg text-xs font-semibold flex items-center gap-1.5 sm:gap-2 whitespace-nowrap ${
                 subTab === 'history'
                   ? 'bg-[#173022] text-[#F2B705]'
                   : 'text-[#A9B8AC] hover:text-[#F5F2E9]'
               }`}
             >
-              <History className="h-3.5 w-3.5" />
+              <History className="h-3.5 w-3.5 shrink-0" />
               Histórico
             </button>
           </div>
@@ -602,7 +602,7 @@ export function AdminPanel({
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
                   placeholder="Buscar nome ou telefone..."
-                  className="min-h-[42px] w-full sm:w-56 rounded-xl border border-[#243B2E] bg-[#060D09] pl-9 pr-3 text-xs text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none"
+                  className="min-h-[42px] w-full sm:w-56 rounded-xl border border-[#243B2E] bg-[#060D09] pl-9 pr-3 text-base sm:text-xs text-[#F5F2E9] placeholder:text-[#66786B] focus:border-[#F2B705] focus:outline-none"
                 />
               </div>
               <div className="inline-flex items-center gap-1 p-1 rounded-xl bg-[#07100B] border border-[#1B2F23] w-full sm:w-auto">
@@ -760,7 +760,7 @@ export function AdminPanel({
               value={resetConfirmText}
               onChange={(e) => setResetConfirmText(e.target.value)}
               placeholder="REINICIAR"
-              className="w-full min-h-[46px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-sm text-[#F5F2E9] focus:border-red-400 focus:outline-none"
+              className="w-full min-h-[46px] rounded-xl border border-[#243B2E] bg-[#060D09] px-4 text-base sm:text-sm text-[#F5F2E9] focus:border-red-400 focus:outline-none"
             />
             <div className="mt-5 grid grid-cols-1 min-[360px]:grid-cols-2 gap-3">
               <button
