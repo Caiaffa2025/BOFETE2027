@@ -36,6 +36,7 @@ import { ShareModal } from './components/ShareModal';
 import { AdminPanel } from './components/AdminPanel';
 import { FireworksCanvas } from './components/FireworksCanvas';
 import { BbqMascotStage } from './components/BbqMascotStage';
+import { WinnerBanner } from './components/WinnerBanner';
 import {
   playEmberSpark,
   playEmberTap,
@@ -97,6 +98,15 @@ export default function App() {
   const switchTab = (tab: ActiveTab) => {
     playEmberTap();
     setActiveTab(tab);
+  };
+
+  const handleLaunchFireworks = () => {
+    if (!soundOn) {
+      setSoundOn(true);
+      setSoundEnabled(true);
+    }
+    unlockAudio();
+    setFireworkSalvo((prev) => prev + 1);
   };
 
   // Unlock Web Audio on first user gesture so firework sounds work on every browser
@@ -348,6 +358,13 @@ export default function App() {
       <main className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 pt-5 sm:pt-7 lg:pt-8 space-y-6 sm:space-y-8">
         {activeTab === 'vote' ? (
           <>
+            {/* Giant Official Closing Banner: Tiago Churrasqueiro Oficial · 5 Votos */}
+            <WinnerBanner
+              soundOn={soundOn}
+              onToggleSound={toggleSound}
+              onLaunchFireworks={handleLaunchFireworks}
+            />
+
             {isClosed && config ? (
               <OfficialResult
                 ranking={ranking}
@@ -369,7 +386,7 @@ export default function App() {
 
               <div className="relative px-5 py-8 sm:px-8 sm:py-12 lg:px-10 lg:py-16 max-w-2xl">
                 <p className="text-xs font-medium text-[#F2B705] flex flex-wrap items-center gap-2">
-                  <span>{isClosed ? 'Votação encerrada' : 'Votação aberta'}</span>
+                  <span>Votação encerrada</span>
                   <span aria-hidden="true">·</span>
                   <span>Rodada {activeRound}</span>
                   {!hideResultsForVisitor ? (
@@ -420,14 +437,7 @@ export default function App() {
             <BbqMascotStage
               soundOn={soundOn}
               onToggleSound={toggleSound}
-              onLaunchFireworks={() => {
-                if (!soundOn) {
-                  setSoundOn(true);
-                  setSoundEnabled(true);
-                }
-                unlockAudio();
-                setFireworkSalvo((prev) => prev + 1);
-              }}
+              onLaunchFireworks={handleLaunchFireworks}
             />
 
             {/* Voter Identification & Candidates */}
@@ -674,6 +684,11 @@ export default function App() {
           </>
         ) : activeTab === 'results' ? (
           <div className="space-y-6">
+            <WinnerBanner
+              soundOn={soundOn}
+              onToggleSound={toggleSound}
+              onLaunchFireworks={handleLaunchFireworks}
+            />
             {isClosed && config ? (
               <OfficialResult
                 ranking={ranking}
